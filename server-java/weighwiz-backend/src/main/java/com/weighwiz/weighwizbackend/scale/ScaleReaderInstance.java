@@ -2,6 +2,7 @@ package com.weighwiz.weighwizbackend.scale;
 
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
+import java.io.OutputStream;
 import java.net.SocketTimeoutException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -14,6 +15,10 @@ import com.weighwiz.weighwizbackend.db.ScaleParamService;
 import com.weighwiz.weighwizbackend.websocket.WeightWebSocketBroadcaster;
 
 public class ScaleReaderInstance {
+
+    // SMA weight request: <LF>W<CR>. Ethernet indicators (e.g. ZM201) only answer when asked.
+    private static final byte[] SMA_WEIGHT_REQUEST = {0x0A, 'W', 0x0D};
+    private static final long SMA_REQUEST_INTERVAL_MS = 500;
 
     private final String scaleId;
     private final Supplier<ScaleParamService> configSupplier;
@@ -98,6 +103,7 @@ public class ScaleReaderInstance {
 
     private void readLoop() {
         long lastDataTime = System.currentTimeMillis();
+        long lastRequestTime = 0;
 
         if (!Ls.HW_READY) {
             broadcaster.broadcastWeight(scaleId, "HE");
@@ -105,11 +111,32 @@ public class ScaleReaderInstance {
         }
 
         ScaleConnection conn = connection;
+        // Ethernet indicators speak SMA: they stay silent until asked for the weight.
+        // Serial indicators stream continuously, so they are never polled.
+        OutputStream out = null;
+        if (conn instanceof TcpConnection) {
+            try {
+                out = conn.getOutputStream();
+            } catch (Exception ignored) {
+                out = null;
+            }
+        }
 
         try (BufferedReader reader =
                 new BufferedReader(new InputStreamReader(conn.getInputStream()))) {
 
             while (running.get() && !reconnectRequested && conn.isOpen()) {
+                if (out != null && System.currentTimeMillis() - lastRequestTime >= SMA_REQUEST_INTERVAL_MS) {
+                    try {
+                        out.write(SMA_WEIGHT_REQUEST);
+                        out.flush();
+                    } catch (Exception e) {
+                        broadcaster.broadcastError(scaleId, "Connection lost. Reconnecting...");
+                        return;
+                    }
+                    lastRequestTime = System.currentTimeMillis();
+                }
+
                 String line = null;
                 boolean timedOut = false;
 
@@ -120,6 +147,9 @@ public class ScaleReaderInstance {
                 }
 
                 if (line != null) {
+                    // An SMA reply starts with <LF>, which readLine turns into an empty line
+                    if (line.isBlank()) continue;
+
                     lastDataTime = System.currentTimeMillis();
 
                     Double weight = parseWeight(line);
@@ -166,11 +196,48 @@ public class ScaleReaderInstance {
     }
 
     private Double parseWeight(String raw) {
-        if (raw == null || raw.isEmpty()) return null;
+        if (raw == null || raw.isBlank()) return null;
 
+        // An SMA reply is parsed as SMA only: its range digit must never be read as the weight
+        if (looksLikeSma(raw)) return parseSmaWeight(raw);
+
+        // Streaming formats: the first number in the line is the weight, keeping its sign
         java.util.regex.Matcher matcher =
-                java.util.regex.Pattern.compile("\\d+(\\.\\d+)?").matcher(raw);
+                java.util.regex.Pattern.compile("-?\\d+(\\.\\d+)?").matcher(raw);
 
+        if (matcher.find()) {
+            try {
+                return Double.parseDouble(matcher.group());
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        return null;
+    }
+
+    // SMA reply shape: status character, range digit, then G (gross), T (tare) or N (net)
+    private boolean looksLikeSma(String raw) {
+        if (raw.length() < 3) return false;
+        if ("ZOUET ".indexOf(raw.charAt(0)) < 0) return false;
+        if (!Character.isDigit(raw.charAt(1))) return false;
+        char type = raw.charAt(2);
+        return type == 'G' || type == 'T' || type == 'N';
+    }
+
+    // SMA standard response: <LF> + status + range + G/T/N + motion + space + weight + units + <CR>
+    // readLine has already removed the <LF> and <CR>, e.g. " 1G  1234.5 kg" or "Z1N  -12.5 kg"
+    private Double parseSmaWeight(String raw) {
+        if (raw.length() < 6) return null;
+
+        char status = raw.charAt(0);            // Z zero, O overload, U underload, E error, T tare, space normal
+        if (status == 'E') return null;         // indicator reporting an error: no weight to show
+        if ("ZOUT ".indexOf(status) < 0) return null;
+        if (!Character.isDigit(raw.charAt(1))) return null;   // range digit, e.g. '1'
+        char type = raw.charAt(2);              // G gross, T tare, N net
+        if (type != 'G' && type != 'T' && type != 'N') return null;
+
+        // The weight follows the motion character (position 3), keeping its sign
+        java.util.regex.Matcher matcher =
+                java.util.regex.Pattern.compile("-?\\d+(\\.\\d+)?").matcher(raw.substring(4));
         if (matcher.find()) {
             try {
                 return Double.parseDouble(matcher.group());

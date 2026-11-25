@@ -2,6 +2,7 @@ package com.weighwiz.weighwizbackend.scale;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 
 import com.fazecast.jSerialComm.SerialPort;
 import com.weighwiz.weighwizbackend.db.ScaleParamService;
@@ -29,6 +30,11 @@ public class SerialConnection implements ScaleConnection {
     @Override
     public InputStream getInputStream() throws IOException {
         return port.getInputStream();
+    }
+
+    @Override
+    public OutputStream getOutputStream() throws IOException {
+        return port.getOutputStream();
     }
 
     @Override
