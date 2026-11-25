@@ -54,7 +54,12 @@ public class WeightWebSocketBroadcaster {
         for (WebSocketSession session : sessions) {
             try {
                 if (session.isOpen()) {
-                    session.sendMessage(msg);
+                    // One scale thread at a time per session: Spring sessions are
+                    // not safe for concurrent sends, and a failed send drops the
+                    // session, freezing the page on its last value.
+                    synchronized (session) {
+                        session.sendMessage(msg);
+                    }
                 }
             } catch (Exception e) {
                 sessions.remove(session);
