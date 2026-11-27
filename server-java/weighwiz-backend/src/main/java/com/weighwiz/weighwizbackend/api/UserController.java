@@ -18,6 +18,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import com.weighwiz.weighwizbackend.InternalUtil.Ls;
 import com.weighwiz.weighwizbackend.auth.JwtService;
 import com.weighwiz.weighwizbackend.db.AuditLog;
 import com.weighwiz.weighwizbackend.db.AuditLogRepository;
@@ -32,12 +33,14 @@ public class UserController {
     private final PasswordEncoder passwordEncoder;
     private final AuditLogRepository auditRepo;
     private final JwtService jwtService;
+    private final Ls licence;
 
-    public UserController(UserRepository repo, PasswordEncoder passwordEncoder, AuditLogRepository auditRepo, JwtService jwtService) {
+    public UserController(UserRepository repo, PasswordEncoder passwordEncoder, AuditLogRepository auditRepo, JwtService jwtService, Ls licence) {
         this.repo = repo;
         this.passwordEncoder = passwordEncoder;
         this.auditRepo = auditRepo;
         this.jwtService = jwtService;
+        this.licence = licence;
     }
 
     private void logAudit(String action, String performedBy, String target) {
@@ -76,6 +79,9 @@ public class UserController {
     @PostMapping
     @PreAuthorize("hasAnyAuthority('superadmin', 'admin')")
     public ResponseEntity<UserService> createUser(@RequestBody UserService user) {
+        if ("service".equals(user.getUsername()) || "service".equals(user.getRole())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "The service account is reserved");
+        }
         if (repo.existsByUsername(user.getUsername())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Username already exists");
         }
@@ -108,6 +114,10 @@ public class UserController {
     public UserService updateUser(@PathVariable Long id, @RequestBody UserService userDetails) {
         UserService existing = repo.findById(id)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+
+        if ("service".equals(existing.getUsername()) || "service".equals(userDetails.getRole())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "The service account cannot be changed here");
+        }
 
         if ("admin".equals(currentRole())) {
             if ("superadmin".equals(existing.getRole())) {
@@ -147,6 +157,9 @@ public class UserController {
     public ResponseEntity<?> deleteUser(@PathVariable Long id) {
         UserService user = repo.findById(id)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+        if ("service".equals(user.getUsername())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "The service account cannot be deleted here");
+        }
         if (user.getUsername().equals(currentUsername())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You cannot delete your own account");
         }
@@ -168,6 +181,10 @@ public class UserController {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid username or password");
         }
 
+        if ("service".equals(user.getRole()) && !licence.isServiceEnabled()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Service account is disabled");
+        }
+
         String token = jwtService.generateToken(user);
         logAudit("LOGIN", user.getUsername(), user.getUsername());
         return ResponseEntity.ok(Map.of("token", token, "user", user));
@@ -177,6 +194,25 @@ public class UserController {
     @PreAuthorize("hasAnyAuthority('superadmin', 'admin')")
     public List<AuditLog> getAuditLogs() {
         return auditRepo.findAll();
+    }
+
+    // The built-in service account: status and on/off switch for the customer's admin.
+    @GetMapping("/service-account")
+    @PreAuthorize("hasAnyAuthority('superadmin', 'admin')")
+    public Map<String, Object> serviceAccountStatus() {
+        return Map.of(
+            "exists", repo.existsByUsername("service"),
+            "enabled", licence.isServiceEnabled()
+        );
+    }
+
+    @PutMapping("/service-account")
+    @PreAuthorize("hasAnyAuthority('superadmin', 'admin')")
+    public Map<String, Object> setServiceAccount(@RequestBody Map<String, Object> body) {
+        boolean enabled = Boolean.TRUE.equals(body.get("enabled"));
+        licence.setServiceEnabled(enabled);
+        logAudit(enabled ? "SERVICE_ACCOUNT_ENABLED" : "SERVICE_ACCOUNT_DISABLED", currentUsername(), "service");
+        return Map.of("enabled", enabled);
     }
 
     public static class LoginRequest {

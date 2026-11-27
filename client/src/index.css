@@ -1339,6 +1339,15 @@ select {
   gap: 1rem;
 }
 
+.license-banner{
+  background: #8a1f1f;
+  color: white;
+  text-align: center;
+  padding: 10px 16px;
+  font-family: Arial;
+  font-weight: bold;
+}
+
 .license-container{
    display: flex;
    flex-direction: column;

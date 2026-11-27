@@ -40,7 +40,7 @@ public class ScaleParamController {
     // 'enabled' is deliberately NOT accepted here: it is the paid-feature flag for the
     // second scale and may only be changed directly in the database.
     @PutMapping("/{id}")
-    @PreAuthorize("hasAnyAuthority('superadmin', 'admin')")
+    @PreAuthorize("hasAnyAuthority('superadmin', 'admin', 'service')")
     public Map<String, Object> update(
         @PathVariable Long id,
         @RequestBody ScaleParamService sp

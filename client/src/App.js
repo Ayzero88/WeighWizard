@@ -14,6 +14,8 @@ const App = () => {
         showDashBoard: false,
     });
     const [licenseValid, setLicenseValid] = useState(false);
+    const [licenseState, setLicenseState] = useState("");
+    const [graceDays, setGraceDays] = useState(0);
     const [isTrial, setIsTrial] = useState("");
     const [remainingDays, setDaysRemaining] = useState("");
     const [content, setContent] = useState({
@@ -82,6 +84,8 @@ const closeConfirmAlert = useCallback(() => {
         try {
         const response = await axios.get(`${BaseUrl}/l/status`);
         setLicenseValid(response.data.valid);
+        setLicenseState(response.data.state || "");
+        setGraceDays(response.data.graceDaysRemaining || 0);
         setIsTrial(response.data.trial);
         setDaysRemaining(response.data.daysRemaining);
         setLoading(false);
@@ -123,6 +127,14 @@ const closeConfirmAlert = useCallback(() => {
     {loading ? (
       <Spinner message="Loading ..." />
     ) : licenseValid ? (
+      <>
+      {(licenseState === "GRACE" || licenseState === "FINISH_ONLY") && (
+        <div className="license-banner">
+          {licenseState === "GRACE"
+            ? `Licence expired. ${graceDays} day(s) of grace left. Please renew.`
+            : "Licence expired. You can finish open tickets but cannot create new ones. Please renew."}
+        </div>
+      )}
       <Routes>
         <Route
           path="/"
@@ -147,6 +159,7 @@ const closeConfirmAlert = useCallback(() => {
           }
         />
       </Routes>
+      </>
     ) : (
       <Lsc
         onActivated={checkLicense}

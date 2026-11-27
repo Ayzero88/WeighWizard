@@ -2,6 +2,7 @@ package com.weighwiz.weighwizbackend.config;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
@@ -21,7 +22,12 @@ public class StartupDatabaseInitializer {
     private final PasswordEncoder passwordEncoder;
     private final Ls i;
 
-    public StartupDatabaseInitializer(DatabaseInitService initService,  
+    // Password for the built-in service account, set per installation in
+    // application.yml (weighwiz.service.password). Empty = no service account.
+    @Value("${weighwiz.service.password:}")
+    private String servicePassword;
+
+    public StartupDatabaseInitializer(DatabaseInitService initService,
                                       UserRepository userRepo,
                                       PasswordEncoder passwordEncoder,
                                       Ls i
@@ -52,8 +58,34 @@ public class StartupDatabaseInitializer {
         } else {
             logger.info("Superuser already exists, skipping creation");
         }
+
+        seedServiceAccount();
+    }
+
+    // The service account lets the vendor service an installation (diagnostics
+    // and scale settings) without the customer's admin password. It cannot
+    // delete tickets or manage users, every use is audit-logged, and the
+    // customer's admin can switch it off (see UserController /users/service-account).
+    private void seedServiceAccount() {
+        if (servicePassword == null || servicePassword.isBlank()) {
+            logger.info("No service password configured; service account not created");
+            return;
+        }
+        var existing = userRepo.findByUsername("service");
+        if (existing.isEmpty()) {
+            UserService svc = new UserService();
+            svc.setUsername("service");
+            svc.setPassword(passwordEncoder.encode(servicePassword));
+            svc.setRole("service");
+            userRepo.save(svc);
+            logger.info("Service account created");
+        } else if (!passwordEncoder.matches(servicePassword, existing.get().getPassword())) {
+            existing.get().setPassword(passwordEncoder.encode(servicePassword));
+            existing.get().setRole("service");
+            userRepo.save(existing.get());
+            logger.info("Service account password updated from config");
+        }
     }
 
 
 }
-

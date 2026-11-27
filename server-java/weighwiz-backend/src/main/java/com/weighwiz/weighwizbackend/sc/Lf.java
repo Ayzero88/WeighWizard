@@ -38,9 +38,21 @@ public class Lf extends OncePerRequestFilter {
         return;
     }
 
-        if (!i.e()) {
+        Ls.State state = i.state();
+
+        if (state == Ls.State.INVALID) {
             response.setStatus(HttpServletResponse.SC_FORBIDDEN);
             response.getWriter().write("Lx expired or invalid.");
+            return;
+        }
+
+        // Licence expired beyond the grace period: open tickets can still be
+        // finished and everything can be viewed, but no new tickets.
+        if (state == Ls.State.FINISH_ONLY
+                && "POST".equals(request.getMethod())
+                && path.equals("/transactions")) {
+            response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+            response.getWriter().write("Licence expired. Renew to create new tickets.");
             return;
         }
 
