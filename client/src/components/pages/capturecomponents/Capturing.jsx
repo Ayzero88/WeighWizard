@@ -218,7 +218,7 @@ const Capturing = ({handleInputChange, showStart, setShowStart, clearCapParams, 
                             {showStop && <button className='cap-stop' onClick={handleStop} ><FaStop/></button>}
                         </div>
                         {manualAllowed && (
-                        <div className='manual-entry' style={{ display: 'flex', gap: '0.5rem', marginTop: '0.5rem', alignItems: 'center' }}>
+                        <div className='manual-entry'>
                             <input type='number' placeholder="Manual weight" value={manualValue} onChange={(e) => setManualValue(e.target.value)} />
                             <button type="button" onClick={handleManualCapture}>Manual Capture</button>
                             {isToggle.straight && <button type="button" onClick={handleManualTare}>Manual Tare</button>}

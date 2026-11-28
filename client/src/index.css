@@ -658,6 +658,42 @@ select {
   background-color: #808080!important;
 }
 
+.manual-entry{
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+  align-items: center;
+}
+
+.manual-entry input{
+  flex: 1;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid #ccc;
+  border-radius: 5px;
+  font-size: 1rem;
+  outline: none;
+}
+
+.manual-entry input:focus{
+  border-color: darkblue;
+  outline: none;
+}
+
+.manual-entry button{
+  padding: 0.45rem 1rem;
+  background-color: darkblue;
+  border: none;
+  color: white;
+  border-radius: 5px;
+  cursor: pointer;
+  outline: none;
+  transition: background-color 0.3s ease;
+}
+
+.manual-entry button:hover{
+  background-color: #808080;
+}
+
 .cap-res{
   display: flex;
   flex-direction: column;
