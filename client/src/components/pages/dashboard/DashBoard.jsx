@@ -28,6 +28,9 @@ const DashBoard = ({homeComponent, setHomeComponent, content, setContent,  handl
     const [decimalSet, setDecimalSet] = useState(0);
     const [weights, setWeights] = useState({ GATE_1: null });
     const [decimalSets, setDecimalSets] = useState({ GATE_1: 0 });
+    const [scaleSettings, setScaleSettings] = useState({ GATE_1: { capacity: '', resolution: '' } });
+    const settingsRef = useRef(scaleSettings);
+    settingsRef.current = scaleSettings;
     const [enabledScales, setEnabledScales] = useState(['GATE_1']);
     const [showStop, setShowStop] = useState(false);
     const [showTare, setShowTare] = useState(false);
@@ -79,7 +82,18 @@ const DashBoard = ({homeComponent, setHomeComponent, content, setContent,  handl
                     let next = "";
                     if (data.type === "weight") {
                         const numericWeight = parseFloat(data.value);
-                        next = !isNaN(numericWeight) ? numericWeight : "";
+                        if (!isNaN(numericWeight)) {
+                            // Weigh Configuration settings for this scale (same rules as the Test page):
+                            // round to resolution, show Overload over capacity
+                            const gate = settingsRef.current[scaleId] || {};
+                            const gateResolution = Number(gate.resolution);
+                            const gateCapacity = Number(gate.capacity);
+                            let adjusted = numericWeight;
+                            if (gateResolution) {
+                                adjusted = Math.round(adjusted / gateResolution) * gateResolution;
+                            }
+                            next = (gateCapacity && adjusted > gateCapacity) ? "Overload" : adjusted;
+                        }
                     }
 
                     // update only the scale that sent this message
@@ -177,7 +191,7 @@ const DashBoard = ({homeComponent, setHomeComponent, content, setContent,  handl
     const handleFetchPrintType = async () => {
         try {
             const printData = await axios.get(`${BaseUrl}/print-type`);
-            const { ptype, adjustDecimal } = printData.data;
+            const { ptype, adjustDecimal, capacity, resolution } = printData.data;
             setDecimalSet(adjustDecimal);
             setIsToggle({ standard: ptype === 'standard', straight: ptype === 'straight' });
 
@@ -190,17 +204,21 @@ const DashBoard = ({homeComponent, setHomeComponent, content, setContent,  handl
             setEnabledScales(enabled.length ? enabled : ['GATE_1']);
 
             const sets = { GATE_1: adjustDecimal };
+            const settings = { GATE_1: { capacity, resolution } };
             for (const id of enabled) {
                 if (id === 'GATE_1') continue;
                 try {
                     const p = await axios.get(`${BaseUrl}/print-type`, { params: { scaleId: id } });
                     sets[id] = p.data.adjustDecimal;
+                    settings[id] = { capacity: p.data.capacity, resolution: p.data.resolution };
                 } catch (err) {
                     console.error(err);
                     sets[id] = 0;
+                    settings[id] = { capacity: '', resolution: '' };
                 }
             }
             setDecimalSets(sets);
+            setScaleSettings(settings);
         } catch (error) {
             console.error("Error fetching print-type data", error);
         };

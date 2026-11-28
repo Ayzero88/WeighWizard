@@ -71,6 +71,10 @@ const Capturing = ({handleInputChange, showStart, setShowStart, clearCapParams, 
     showAlert("Weigh Operation was not set.", "error");
     return;
   }
+  if (weight === null || isNaN(weight)) {
+    showAlert("No valid weight to capture.", "error");
+    return;
+  }
 
   setShowCap(false);
   setShowTare(false);
@@ -102,6 +106,7 @@ const Capturing = ({handleInputChange, showStart, setShowStart, clearCapParams, 
 
   const handleStandardCapture = () => {
     if (!isToggle.standard) { showAlert("Weigh Operation was not set.", "error"); return; }
+    if (weight === null || isNaN(weight)) { showAlert("No valid weight to capture.", "error"); return; }
 
     if (capturedParams.istCap && !capturedParams.secCap) setShowCap(false);
 
@@ -125,6 +130,7 @@ const Capturing = ({handleInputChange, showStart, setShowStart, clearCapParams, 
   };
 
  const handleTare = () => {
+  if (weight === null || isNaN(weight)) { showAlert("No valid weight to capture.", "error"); return; }
   if (!capturedParams.istCap && !capturedParams.tareCap) setShowTare(false);
 
   setCapturedParams(prevCap => {
@@ -165,8 +171,8 @@ const Capturing = ({handleInputChange, showStart, setShowStart, clearCapParams, 
                     </div>
                   )}
                         <div className='reading-box'>
-                            <h3 ref={readingRef} style={{color: weight !== null && !isNaN(weight) ? weight < 0 ? "red" : "green" : "gray"}}>
-                            {weight !== null && !isNaN(weight) ? formatWeight(weight, decimalSet) : "Not Connected"}
+                            <h3 ref={readingRef} style={{color: weight === "Overload" ? "orange" : weight !== null && !isNaN(weight) ? weight < 0 ? "red" : "green" : "gray"}}>
+                            {weight === "Overload" ? "Overload" : weight !== null && !isNaN(weight) ? formatWeight(weight, decimalSet) : "Not Connected"}
                             </h3>
 
                             {weight !== null && !isNaN(weight) && 
