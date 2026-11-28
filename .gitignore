@@ -98,3 +98,7 @@ dist/
 
 # Built React app copied into the backend (rebuilt from client/)
 server-java/weighwiz-backend/src/main/resources/static/
+# Licence private keys — NEVER commit these (the repo is public)
+my-private-key.txt
+*-private-key.txt
+*private*key*.txt
