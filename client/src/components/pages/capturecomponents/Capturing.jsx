@@ -3,12 +3,14 @@ import { FaCamera, FaPlay, FaStop, FaWeight } from 'react-icons/fa'
 
 
 const Capturing = ({handleInputChange, showStart, setShowStart, clearCapParams, clearTicketField, weight: weightProp, setWeight, showStop, 
-  setShowStop, showTare, setShowTare, decimalSet: decimalSetProp, decimalSets, weights, enabledScales, isToggle, setShowCap, showCap, showAlert, isPending, setIsPending, setTicketField, 
+  setShowStop, showTare, setShowTare, decimalSet: decimalSetProp, decimalSets, scaleSettings, user, weights, enabledScales, isToggle, setShowCap, showCap, showAlert, isPending, setIsPending, setTicketField, 
   capturedParams, setCapturedParams, ticketField, wsRef, tareRef, readingRef, startWebSocket, stopWebSocket}) => {
 
       const [activeGate, setActiveGate] = useState(() => {
     try { return localStorage.getItem('activeGate') || 'GATE_1'; } catch { return 'GATE_1'; }
   });
+
+  const [manualValue, setManualValue] = useState('');
 
   const selectGate = (g) => {
     setActiveGate(g);
@@ -20,6 +22,9 @@ const Capturing = ({handleInputChange, showStart, setShowStart, clearCapParams, 
   const gate = scales.includes(activeGate) ? activeGate : scales[0];
   const weight = weights ? (weights[gate] ?? null) : weightProp;
   const decimalSet = decimalSets?.[gate] ?? decimalSetProp;
+
+  // Manual entry: only when switched on for this scale (Weigh Configuration) and only for superadmin/admin
+  const manualAllowed = !!scaleSettings?.[gate]?.manualEntry && ['superadmin', 'admin'].includes(user?.role);
 
  
       // ---------- Capture Handlers ----------
@@ -66,12 +71,12 @@ const Capturing = ({handleInputChange, showStart, setShowStart, clearCapParams, 
   };
 
 
-  const handleStraightCapture = () => {
+  const doStraightCapture = (value, isManual) => {
   if (!isToggle.straight) {
     showAlert("Weigh Operation was not set.", "error");
     return;
   }
-  if (weight === null || isNaN(weight)) {
+  if (value === null || isNaN(value)) {
     showAlert("No valid weight to capture.", "error");
     return;
   }
@@ -81,11 +86,11 @@ const Capturing = ({handleInputChange, showStart, setShowStart, clearCapParams, 
 
   setCapturedParams(prevCap => {
     if (!prevCap.istCap && !prevCap.tareCap) {
-      return { ...prevCap, grossCap: formatWeight(weight, decimalSet), capDate: new Date().toISOString(), gDate: new Date().toISOString(), scale1: gate };
+      return { ...prevCap, grossCap: formatWeight(value, decimalSet), grossManual: isManual, firstManual: isManual, capDate: new Date().toISOString(), gDate: new Date().toISOString(), scale1: gate };
     }
 
     if (prevCap.tareCap) {
-      const firstCap = Number(formatWeight(weight, decimalSet) ?? 0);
+      const firstCap = Number(formatWeight(value, decimalSet) ?? 0);
       const prevTare = Number(prevCap.tareCap ?? 0);
       const netCapture = formatWeight(firstCap - prevTare, decimalSet);
       const grossCapture = formatWeight(Number(netCapture) + prevTare, decimalSet);
@@ -96,7 +101,7 @@ const Capturing = ({handleInputChange, showStart, setShowStart, clearCapParams, 
         showAlert("gross Weight can not be zero.", "error");
         return prevCap;
       } else {
-        return { ...prevCap, grossCap: grossCapture, netCap: netCapture, gDate: new Date().toISOString(), nDate: new Date().toISOString(), scale2: gate };
+        return { ...prevCap, grossCap: grossCapture, grossManual: isManual, secondManual: isManual, netCap: netCapture, gDate: new Date().toISOString(), nDate: new Date().toISOString(), scale2: gate };
       }
     }
 
@@ -104,24 +109,26 @@ const Capturing = ({handleInputChange, showStart, setShowStart, clearCapParams, 
   });
   };
 
-  const handleStandardCapture = () => {
+  const handleStraightCapture = () => doStraightCapture(weight, false);
+
+  const doStandardCapture = (value, isManual) => {
     if (!isToggle.standard) { showAlert("Weigh Operation was not set.", "error"); return; }
-    if (weight === null || isNaN(weight)) { showAlert("No valid weight to capture.", "error"); return; }
+    if (value === null || isNaN(value)) { showAlert("No valid weight to capture.", "error"); return; }
 
     if (capturedParams.istCap && !capturedParams.secCap) setShowCap(false);
 
     setCapturedParams(prevCap => {
       if (!prevCap.istCap && !prevCap.secCap) {
-        return { ...prevCap, istCap: formatWeight(weight, decimalSet), capDate: new Date().toISOString(), fDate: new Date().toISOString(), scale1: gate };
+        return { ...prevCap, istCap: formatWeight(value, decimalSet), istManual: isManual, firstManual: isManual, capDate: new Date().toISOString(), fDate: new Date().toISOString(), scale1: gate };
       }
 
       if (prevCap.istCap && !prevCap.secCap) {
-        const netCapture = formatWeight(weight - prevCap.istCap, decimalSet);
+        const netCapture = formatWeight(value - prevCap.istCap, decimalSet);
         if (netCapture === "0") {
           showAlert("Net Weight can not be zero.", "error");
           return prevCap;
         } else {
-          return { ...prevCap, secCap: formatWeight(weight, decimalSet), netCap: Math.abs(netCapture), sDate: new Date().toISOString(), nDate: new Date().toISOString(), scale2: gate };
+          return { ...prevCap, secCap: formatWeight(value, decimalSet), secManual: isManual, secondManual: isManual, netCap: Math.abs(netCapture), sDate: new Date().toISOString(), nDate: new Date().toISOString(), scale2: gate };
         }
       }
 
@@ -129,22 +136,42 @@ const Capturing = ({handleInputChange, showStart, setShowStart, clearCapParams, 
     });
   };
 
- const handleTare = () => {
-  if (weight === null || isNaN(weight)) { showAlert("No valid weight to capture.", "error"); return; }
+  const handleStandardCapture = () => doStandardCapture(weight, false);
+
+ const doTare = (value, isManual) => {
+  if (value === null || isNaN(value)) { showAlert("No valid weight to capture.", "error"); return; }
   if (!capturedParams.istCap && !capturedParams.tareCap) setShowTare(false);
 
   setCapturedParams(prevCap => {
     if (!prevCap.istCap && !prevCap.tareCap) {
       return {
         ...prevCap,
-        tareCap: formatWeight(weight, decimalSet),
+        tareCap: formatWeight(value, decimalSet),
+        tareManual: isManual,
+        ...(prevCap.grossCap ? { scale2: gate, secondManual: isManual } : { scale1: gate, firstManual: isManual }),
         capDate: new Date().toISOString(),
-        tDate: new Date().toISOString(),
-        ...(prevCap.grossCap ? { scale2: gate } : { scale1: gate })
+        tDate: new Date().toISOString()
       };
     }
     return prevCap;
   });
+ };
+
+ const handleTare = () => doTare(weight, false);
+
+ // Manual entry: feed the typed value into the same capture handlers
+ const handleManualCapture = () => {
+  const value = Number(manualValue);
+  if (manualValue === '' || isNaN(value)) { showAlert("Enter a valid manual weight.", "error"); return; }
+  if (isToggle.straight) doStraightCapture(value, true); else doStandardCapture(value, true);
+  setManualValue('');
+ };
+
+ const handleManualTare = () => {
+  const value = Number(manualValue);
+  if (manualValue === '' || isNaN(value)) { showAlert("Enter a valid manual weight.", "error"); return; }
+  doTare(value, true);
+  setManualValue('');
  };
 
 
@@ -190,6 +217,13 @@ const Capturing = ({handleInputChange, showStart, setShowStart, clearCapParams, 
                             {(showStart) && <button onClick={handleStart}><FaPlay/></button>}
                             {showStop && <button className='cap-stop' onClick={handleStop} ><FaStop/></button>}
                         </div>
+                        {manualAllowed && (
+                        <div className='manual-entry' style={{ display: 'flex', gap: '0.5rem', marginTop: '0.5rem', alignItems: 'center' }}>
+                            <input type='number' placeholder="Manual weight" value={manualValue} onChange={(e) => setManualValue(e.target.value)} />
+                            <button type="button" onClick={handleManualCapture}>Manual Capture</button>
+                            {isToggle.straight && <button type="button" onClick={handleManualTare}>Manual Tare</button>}
+                        </div>
+                        )}
                         {((capturedParams?.grossCap || capturedParams?.tareCap  || capturedParams?.istCap)) &&
                         <div className='cap-res'>
                             {(!isNaN(capturedParams?.istCap) && capturedParams?.istCap !== "" && capturedParams?.istCap !== null && capturedParams.istCap !== 0)  && <> <p><span>Ist Capture:&nbsp;&nbsp;&nbsp;&nbsp;</span> {capturedParams.istCap}{ticketField.unit}</p>

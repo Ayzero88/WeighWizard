@@ -28,7 +28,7 @@ const DashBoard = ({homeComponent, setHomeComponent, content, setContent,  handl
     const [decimalSet, setDecimalSet] = useState(0);
     const [weights, setWeights] = useState({ GATE_1: null });
     const [decimalSets, setDecimalSets] = useState({ GATE_1: 0 });
-    const [scaleSettings, setScaleSettings] = useState({ GATE_1: { capacity: '', resolution: '' } });
+    const [scaleSettings, setScaleSettings] = useState({ GATE_1: { capacity: '', resolution: '', manualEntry: false } });
     const settingsRef = useRef(scaleSettings);
     settingsRef.current = scaleSettings;
     const [enabledScales, setEnabledScales] = useState(['GATE_1']);
@@ -191,7 +191,7 @@ const DashBoard = ({homeComponent, setHomeComponent, content, setContent,  handl
     const handleFetchPrintType = async () => {
         try {
             const printData = await axios.get(`${BaseUrl}/print-type`);
-            const { ptype, adjustDecimal, capacity, resolution } = printData.data;
+            const { ptype, adjustDecimal, capacity, resolution, manualEntry } = printData.data;
             setDecimalSet(adjustDecimal);
             setIsToggle({ standard: ptype === 'standard', straight: ptype === 'straight' });
 
@@ -204,17 +204,17 @@ const DashBoard = ({homeComponent, setHomeComponent, content, setContent,  handl
             setEnabledScales(enabled.length ? enabled : ['GATE_1']);
 
             const sets = { GATE_1: adjustDecimal };
-            const settings = { GATE_1: { capacity, resolution } };
+            const settings = { GATE_1: { capacity, resolution, manualEntry: !!manualEntry } };
             for (const id of enabled) {
                 if (id === 'GATE_1') continue;
                 try {
                     const p = await axios.get(`${BaseUrl}/print-type`, { params: { scaleId: id } });
                     sets[id] = p.data.adjustDecimal;
-                    settings[id] = { capacity: p.data.capacity, resolution: p.data.resolution };
+                    settings[id] = { capacity: p.data.capacity, resolution: p.data.resolution, manualEntry: !!p.data.manualEntry };
                 } catch (err) {
                     console.error(err);
                     sets[id] = 0;
-                    settings[id] = { capacity: '', resolution: '' };
+                    settings[id] = { capacity: '', resolution: '', manualEntry: false };
                 }
             }
             setDecimalSets(sets);
@@ -320,6 +320,8 @@ const DashBoard = ({homeComponent, setHomeComponent, content, setContent,  handl
                     startWebSocket={startWebSocket}
                     weights={weights}
                     decimalSets={decimalSets}
+                    scaleSettings={scaleSettings}
+                    user={user}
                     enabledScales={visibleScales}
                     multiScale={captureMultiScale}
                     ticketField={ticketField}

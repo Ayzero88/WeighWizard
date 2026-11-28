@@ -149,13 +149,13 @@ const DisplayT = ({ticketField, capturedParams, multiScale}) => {
                                 {(!isNaN(capturedParams.istCap) && capturedParams.istCap !== "" && capturedParams.istCap !== null && capturedParams.istCap !== 0)  && 
                                 <tr>
                                     <td className='td'>First Weight</td>
-                                    <td>{capturedParams.istCap} {ticketField.unit}</td>
+                                    <td>{capturedParams.istCap} {ticketField.unit}{capturedParams.istManual ? ' (Manual)' : ''}</td>
                                     <td>{FormatDateTime({isoString: capturedParams.fDate})}</td>
                                 </tr>}
                             {(!isNaN(capturedParams.secCap) && capturedParams.secCap !== "" && capturedParams.secCap !== null && capturedParams.secCap !== 0 ) && 
                             <tr>
                                     <td className='td'>Second Weight</td>
-                                    <td>{capturedParams.secCap} {ticketField.unit}</td>
+                                    <td>{capturedParams.secCap} {ticketField.unit}{capturedParams.secManual ? ' (Manual)' : ''}</td>
                                     <td>{FormatDateTime({isoString: capturedParams.sDate})}</td>
                                 </tr>}
                             {(!isNaN(capturedParams.netCap) && capturedParams.netCap !== "" && capturedParams.netCap !== null && capturedParams.netCap !== 0)  && 
@@ -167,13 +167,13 @@ const DisplayT = ({ticketField, capturedParams, multiScale}) => {
                             {(!isNaN(capturedParams.tareCap) && capturedParams.tareCap !== "" && capturedParams.tareCap !== null && capturedParams.tareCap !== 0) && 
                             <tr>
                                     <td className='td'>Tare Weight</td>
-                                    <td>{capturedParams.tareCap} {ticketField.unit}</td>
+                                    <td>{capturedParams.tareCap} {ticketField.unit}{capturedParams.tareManual ? ' (Manual)' : ''}</td>
                                     <td>{FormatDateTime({isoString: capturedParams.tDate})}</td>
                                 </tr>}
                                 {(!isNaN(capturedParams.grossCap) && capturedParams.grossCap !== "" && capturedParams.grossCap !== null && capturedParams.grossCap !== 0) && 
                                 <tr>
                                     <td className='td'>Gross Weight</td>
-                                    <td>{capturedParams.grossCap} {ticketField.unit}</td>
+                                    <td>{capturedParams.grossCap} {ticketField.unit}{capturedParams.grossManual ? ' (Manual)' : ''}</td>
                                     <td>{FormatDateTime({isoString: capturedParams.gDate})}</td>
                                 </tr>}
                             </tbody>

@@ -27,6 +27,9 @@ public class PrintTypeService {
     @Column
     private String edit;
 
+    @Column(name = "manual_entry")
+    private Boolean manualEntry;
+
     // ✅ Required by JPA
     public PrintTypeService() {}
 
@@ -81,4 +84,7 @@ public class PrintTypeService {
 
     public String getScaleId() { return scaleId; }
     public void setScaleId(String scaleId) { this.scaleId = scaleId; }
+
+    public Boolean getManualEntry() { return manualEntry; }
+    public void setManualEntry(Boolean manualEntry) { this.manualEntry = manualEntry; }
 }

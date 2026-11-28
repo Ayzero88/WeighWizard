@@ -97,6 +97,8 @@ const Service = ({showAlert, showConfirmAlert, user, multiScale}) => {
                 remark: transactionToView.remark,
                 opsType: transactionToView.opsType
                 };
+                // which weighing (gross or tare) came first decides which manual flag belongs to it
+                const grossFirst = !transactionToView.twDate || (transactionToView.gwDate && transactionToView.gwDate <= transactionToView.twDate);
                 const captured = {
                 istCap: transactionToView.firstWeight,
                 secCap: transactionToView.lastWeight,
@@ -109,6 +111,10 @@ const Service = ({showAlert, showConfirmAlert, user, multiScale}) => {
                 gDate: transactionToView.gwDate,
                 nDate: transactionToView.nwDate,
                 capDate: transactionToView.capdate,
+                istManual: !!transactionToView.firstManual,
+                secManual: !!transactionToView.secondManual,
+                grossManual: grossFirst ? !!transactionToView.firstManual : !!transactionToView.secondManual,
+                tareManual: grossFirst ? !!transactionToView.secondManual : !!transactionToView.firstManual,
                 };
             
             setTicketField(ticket);

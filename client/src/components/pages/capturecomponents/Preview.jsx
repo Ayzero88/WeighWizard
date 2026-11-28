@@ -78,7 +78,9 @@ const Preview = ({
 
                         opsType: isToggle.standard ? "Standard" : "Straight",
                         scale1: capturedParams.scale1 || null,
-                        scale2: capturedParams.scale2 || null
+                        scale2: capturedParams.scale2 || null,
+                        firstManual: !!capturedParams.firstManual,
+                        secondManual: !!capturedParams.secondManual
                     };
         
                         const saved = await axios.post(`${BaseUrl}/transactions`, transaction);
@@ -90,6 +92,8 @@ const Preview = ({
                         console.error("Failed to send transaction details.", error);
         if (error.response && error.response.status === 409) {
             showAlert("Ticket ID already exists. Enter a new Ticket ID", "error");
+        } else if (error.response && error.response.status === 403) {
+            showAlert(error.response.data?.message || "Manual entry is not allowed.", "error");
         } else {
                 showAlert("Failed to save transaction. Check backend connection and TID.", "error");
         }
@@ -129,6 +133,7 @@ const Preview = ({
                         nwDate: capturedParams.nDate,
                         swDate: capturedParams.sDate,
                         scale2: capturedParams.scale2 || null,
+                        secondManual: !!capturedParams.secondManual,
                         operator: currentOperator
                     };
 
@@ -143,6 +148,8 @@ const Preview = ({
                 console.error("Failed to complete transaction.", error);
                 if (error.response?.status === 409) {
                     showAlert("This transaction was already completed at the other scale.", "error");
+                } else if (error.response?.status === 403) {
+                    showAlert(error.response.data?.message || "Manual entry is not allowed.", "error");
                 } else {
                     showAlert("Failed to save transaction. Check backend connection and TID.", "error");
                 }
@@ -345,14 +352,14 @@ const Preview = ({
                                     capturedParams.istCap && (
                                         <tr key="first">
                                             <td className="td">First Weight</td>
-                                            <td>{capturedParams.istCap} {ticketField.unit}</td>
+                                            <td>{capturedParams.istCap} {ticketField.unit}{capturedParams.istManual ? ' (Manual)' : ''}</td>
                                             <td>{DateTimeString({ dateTimeString: capturedParams.fDate })}</td>
                                         </tr>
                                     ),
                                     capturedParams.secCap && (
                                         <tr key="second">
                                             <td className="td">Second Weight</td>
-                                            <td>{capturedParams.secCap} {ticketField.unit}</td>
+                                            <td>{capturedParams.secCap} {ticketField.unit}{capturedParams.secManual ? ' (Manual)' : ''}</td>
                                             <td>{DateTimeString({ dateTimeString: capturedParams.sDate })}</td>
                                         </tr>
                                     ),
@@ -366,14 +373,14 @@ const Preview = ({
                                     capturedParams.tareCap && (
                                         <tr key="tare">
                                             <td className="td">Tare Weight</td>
-                                            <td>{capturedParams.tareCap} {ticketField.unit}</td>
+                                            <td>{capturedParams.tareCap} {ticketField.unit}{capturedParams.tareManual ? ' (Manual)' : ''}</td>
                                             <td>{DateTimeString({ dateTimeString: capturedParams.tDate })}</td>
                                         </tr>
                                     ),
                                     capturedParams.grossCap && (
                                         <tr key="gross">
                                             <td className="td">Gross Weight</td>
-                                            <td>{capturedParams.grossCap} {ticketField.unit}</td>
+                                            <td>{capturedParams.grossCap} {ticketField.unit}{capturedParams.grossManual ? ' (Manual)' : ''}</td>
                                             <td>{DateTimeString({ dateTimeString: capturedParams.gDate })}</td>
                                         </tr>
                                     )

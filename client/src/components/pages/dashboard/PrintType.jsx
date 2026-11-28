@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import toggleOff from '../../asset/UI/toggle-off.svg';
 import toggleOn from '../../asset/UI/toggle-on.svg';
-import { FaAdjust, FaCircle, FaEdit} from 'react-icons/fa';
+import { FaAdjust, FaCircle, FaEdit, FaKeyboard} from 'react-icons/fa';
 import axios from 'axios';
 import { FiSettings, FiUser } from 'react-icons/fi';
 import BtnSpinner from '../../reuse/BtnSpinner';
@@ -16,6 +16,7 @@ const PrintType = ({showAlert, showConfirmAlert}) => {
         capacity: "",
         resolution:    "",
         editTid: false,
+        manualEntry: false,
     });
 
     const [owner, setOwner] = useState({
@@ -32,6 +33,10 @@ const PrintType = ({showAlert, showConfirmAlert}) => {
     const handleExtraChange = (scaleId) => (e) => {
         const { name, value } = e.target;
         setExtraScales(prev => prev.map(s => s.scaleId === scaleId ? { ...s, [name]: value } : s));
+    };
+
+    const handleExtraManualToggle = (scaleId) => {
+        setExtraScales(prev => prev.map(s => s.scaleId === scaleId ? { ...s, manualEntry: !s.manualEntry } : s));
     };
 
     const handleInputChange = (event) => {
@@ -115,6 +120,10 @@ const PrintType = ({showAlert, showConfirmAlert}) => {
         setIsToggle(prev => ({...prev, editTid: !prev.editTid}));
     };
 
+    const handleManualToggle = () => {
+        setIsToggle(prev => ({...prev, manualEntry: !prev.manualEntry}));
+    };
+
     // Save owner info to database (JSON ONLY)
     const handleSaveInfo = async () => {
         await axios.post(`${BaseUrl}/ownerinfo`, {
@@ -143,6 +152,7 @@ const PrintType = ({showAlert, showConfirmAlert}) => {
             capacity: Number(isToggle.capacity),
             resolution: Number(isToggle.resolution),
             edit: isToggle.editTid,
+            manualEntry: isToggle.manualEntry,
         };
 
         try {
@@ -159,6 +169,7 @@ const PrintType = ({showAlert, showConfirmAlert}) => {
                     adjustDecimal: Number(s.decimal),
                     capacity: Number(s.capacity),
                     resolution: Number(s.resolution),
+                    manualEntry: !!s.manualEntry,
                 }, config);
                 allUnchanged = allUnchanged && r.data.status === "unchanged";
             }
@@ -202,7 +213,7 @@ const PrintType = ({showAlert, showConfirmAlert}) => {
             }).catch(err => console.error(err));
         axios.get(`${BaseUrl}/print-type`)
         .then(res => {
-        const { ptype, adjustDecimal, capacity, resolution, edit } = res.data;
+        const { ptype, adjustDecimal, capacity, resolution, edit, manualEntry } = res.data;
 
         if (ptype) {
             setIsToggle({
@@ -211,7 +222,8 @@ const PrintType = ({showAlert, showConfirmAlert}) => {
                 decimal: adjustDecimal,
                 capacity: capacity,
                 resolution: resolution,
-                editTid: JSON.parse(edit)
+                editTid: JSON.parse(edit),
+                manualEntry: !!manualEntry
             });
         }
     })
@@ -226,12 +238,12 @@ const PrintType = ({showAlert, showConfirmAlert}) => {
         for (const c of extras) {
                 try {
                     const p = await axios.get(`${BaseUrl}/print-type`, { params: { scaleId: c.scaleId } });
-                const { adjustDecimal, capacity, resolution } = p.data;
-                    loaded.push({ scaleId: c.scaleId, decimal: adjustDecimal, capacity, resolution });
+                const { adjustDecimal, capacity, resolution, manualEntry } = p.data;
+                    loaded.push({ scaleId: c.scaleId, decimal: adjustDecimal, capacity, resolution, manualEntry: !!manualEntry });
             } catch (err) {
                     // One scale failing must not hide the others: show its entry blank
                     console.error(err);
-                    loaded.push({ scaleId: c.scaleId, decimal: '', capacity: '', resolution: '' });
+                    loaded.push({ scaleId: c.scaleId, decimal: '', capacity: '', resolution: '', manualEntry: false });
                 }
             }
             setExtraScales(loaded);
@@ -274,6 +286,10 @@ const PrintType = ({showAlert, showConfirmAlert}) => {
                 <input type='number' placeholder="Decimal Places" name='decimal' value={isToggle.decimal ?? ''}  onChange={handleInputChange}/>
                 <input type='number' placeholder="Capacity" name='capacity' value={isToggle.capacity ?? ''}  onChange={handleInputChange}/>
                 <input type='number' placeholder="Resolution" name='resolution' value={isToggle.resolution ?? ''}  onChange={handleInputChange}/>
+                <div className='edit-tid'>
+                     <p><FaKeyboard/> Enable Manual Entry</p>
+                     <img onClick={handleManualToggle} src={isToggle.manualEntry ? toggleOn : toggleOff} alt="toggle button" width="35rem"/>
+                </div>
                 
         </div>
 
@@ -283,6 +299,10 @@ const PrintType = ({showAlert, showConfirmAlert}) => {
                     <input type='number' placeholder="Decimal Places" name='decimal' value={s.decimal ?? ''} onChange={handleExtraChange(s.scaleId)}/>
                     <input type='number' placeholder="Capacity" name='capacity' value={s.capacity ?? ''} onChange={handleExtraChange(s.scaleId)}/>
                     <input type='number' placeholder="Resolution" name='resolution' value={s.resolution ?? ''} onChange={handleExtraChange(s.scaleId)}/>
+                    <div className='edit-tid'>
+                        <p><FaKeyboard/> Enable Manual Entry</p>
+                        <img onClick={() => handleExtraManualToggle(s.scaleId)} src={s.manualEntry ? toggleOn : toggleOff} alt="toggle button" width="35rem"/>
+                    </div>
                 </div>
             ))}
         

@@ -12,8 +12,11 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.context.SecurityContextHolder;
 
+import com.weighwiz.weighwizbackend.db.AuditLog;
+import com.weighwiz.weighwizbackend.db.AuditLogRepository;
 import com.weighwiz.weighwizbackend.db.DeletedTransaction;
 import com.weighwiz.weighwizbackend.db.DeletedTransactionRepository;
+import com.weighwiz.weighwizbackend.db.PrintTypeRepository;
 import com.weighwiz.weighwizbackend.db.Transaction;
 import com.weighwiz.weighwizbackend.db.TransactionRepository;
 import com.weighwiz.weighwizbackend.db.UserRepository;
@@ -36,6 +39,8 @@ public class TransactionController {
     private final TransactionRepository repo;
     private final DeletedTransactionRepository deletedRepo;
     private final UserRepository userRepo;
+    private final PrintTypeRepository printTypeRepo;
+    private final AuditLogRepository auditRepo;
     
     private static final Logger logger = LoggerFactory.getLogger(TransactionController.class);
     // only accept the known scale ids; anything else is stored as null
@@ -59,13 +64,42 @@ public class TransactionController {
 
     public TransactionController(TransactionRepository repo,
                              DeletedTransactionRepository deletedRepo,
-                             UserRepository userRepo) {
+                             UserRepository userRepo,
+                             PrintTypeRepository printTypeRepo,
+                             AuditLogRepository auditRepo) {
         this.repo = repo;
         this.deletedRepo = deletedRepo;
         this.userRepo = userRepo;
+        this.printTypeRepo = printTypeRepo;
+        this.auditRepo = auditRepo;
     }
     private String currentUsername() {
         return SecurityContextHolder.getContext().getAuthentication().getName();
+    }
+
+    private void logAudit(String action, String target) {
+        AuditLog audit = new AuditLog();
+        audit.setAction(action);
+        audit.setPerformedBy(currentUsername());
+        audit.setTarget(target);
+        auditRepo.save(audit);
+    }
+
+    // Manual weight entry: superadmin/admin only, and the scale's manual entry switch must be on
+    private void checkManualAllowed(String scaleId) {
+        UserService user = userRepo.findByUsername(currentUsername())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "User not found"));
+        if (!"superadmin".equals(user.getRole()) && !"admin".equals(user.getRole())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Manual weight entry is allowed for superadmin and admin only");
+        }
+        boolean enabled = scaleId != null && printTypeRepo.findByScaleId(scaleId)
+                .map(pt -> Boolean.TRUE.equals(pt.getManualEntry()))
+                .orElse(false);
+        if (!enabled) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Manual entry is not enabled for this scale");
+        }
     }
 
     // ✅ Get all transactions
@@ -110,7 +144,27 @@ public class TransactionController {
         checkScaleAllowed(tx.getScale1());
         checkScaleAllowed(tx.getScale2());
 
-        return repo.save(tx);
+        boolean firstManual = Boolean.TRUE.equals(tx.getFirstManual());
+        boolean secondManual = Boolean.TRUE.equals(tx.getSecondManual());
+        if (firstManual) checkManualAllowed(tx.getScale1());
+        if (secondManual) checkManualAllowed(tx.getScale2());
+
+        Transaction saved = repo.save(tx);
+
+        if (firstManual) {
+            Double v = tx.getFirstWeight() != null ? tx.getFirstWeight()
+                    : (tx.getGrossWeight() != null ? tx.getGrossWeight() : tx.getTareWeight());
+            logAudit("Manual weight entry (first weight)",
+                    "TID " + saved.getTid() + " scale " + tx.getScale1() + " weight " + v);
+        }
+        if (secondManual) {
+            Double v = tx.getLastWeight() != null ? tx.getLastWeight()
+                    : (tx.getGrossWeight() != null ? tx.getGrossWeight() : tx.getTareWeight());
+            logAudit("Manual weight entry (second weight)",
+                    "TID " + saved.getTid() + " scale " + tx.getScale2() + " weight " + v);
+        }
+
+        return saved;
     }
 
     // 3️⃣ Complete transaction (set lastWeight and netWeight)
@@ -141,7 +195,17 @@ public class TransactionController {
         checkScaleAllowed(scale2);
         if (scale2 != null) existing.setScale2(scale2);
 
+        boolean secondManual = Boolean.TRUE.equals(tx.getSecondManual());
+        if (secondManual) {
+            checkManualAllowed(scale2 != null ? scale2 : existing.getScale2());
+            existing.setSecondManual(true);
+        }
+
         repo.save(existing);
+        if (secondManual) {
+            logAudit("Manual weight entry (second weight)",
+                    "TID " + existing.getTid() + " scale " + existing.getScale2() + " weight " + tx.getLastWeight());
+        }
         logger.info("Transaction completed successfully");
         return Map.of("message", "Transaction completed successfully");
     }

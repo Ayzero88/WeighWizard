@@ -4,6 +4,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -27,8 +28,14 @@ public class PrintTypeController {
         public Double capacity;
         public Double resolution;
         public String edit;
+        public Boolean manualEntry;
 
         public PrintTypeRequest() {}
+    }
+
+    private String currentRole() {
+        return SecurityContextHolder.getContext().getAuthentication().getAuthorities().stream()
+            .findFirst().map(a -> a.getAuthority()).orElse("");
     }
 
     private String normalize(String scaleId) {
@@ -70,12 +77,25 @@ public class PrintTypeController {
 
         PrintTypeService existing = repo.findByScaleId(scaleId).orElse(null);
 
+        // Manual entry switch: keep the saved value when the request does not carry one.
+        // Only superadmin/admin may change it.
+        boolean currentManual = existing != null && Boolean.TRUE.equals(existing.getManualEntry());
+        boolean manual = body.manualEntry != null ? body.manualEntry : currentManual;
+        if (manual != currentManual) {
+            String role = currentRole();
+            if (!"superadmin".equals(role) && !"admin".equals(role)) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Only superadmin or admin can change the manual entry setting");
+            }
+        }
+
         if (existing != null
             && trueKey.equals(existing.getPtype())
             && decimal == existing.getAdjustedDecimal()
             && Double.compare(capacity, existing.getCapacity()) == 0
             && Double.compare(resolution, existing.getResolution()) == 0
-            && edit.equals(existing.getEdit())) {
+            && edit.equals(existing.getEdit())
+            && manual == currentManual) {
 
             return Map.of("message", "No changes to save", "status", "unchanged");
         }
@@ -91,6 +111,7 @@ public class PrintTypeController {
         printType.setCapacity(capacity);
         printType.setResolution(resolution);
         printType.setEdit(edit);
+        printType.setManualEntry(manual);
 
         repo.save(printType);
 
@@ -110,6 +131,7 @@ public class PrintTypeController {
                 map.put("capacity", pt.getCapacity());
                 map.put("resolution", pt.getResolution());
                 map.put("edit", pt.getEdit());
+                map.put("manualEntry", Boolean.TRUE.equals(pt.getManualEntry()));
                 return map;
             })
             .orElseGet(() -> {
@@ -119,6 +141,7 @@ public class PrintTypeController {
                 map.put("capacity", 0);
                 map.put("resolution", 0);
                 map.put("edit", "false");
+                map.put("manualEntry", false);
                 return map;
             });
     }

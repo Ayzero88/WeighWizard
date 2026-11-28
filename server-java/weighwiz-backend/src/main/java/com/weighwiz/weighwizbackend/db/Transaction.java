@@ -86,6 +86,12 @@ public class Transaction {
     @Column(name = "remark")
     private String remark;
 
+    @Column(name = "first_manual")
+    private Boolean firstManual;
+
+    @Column(name = "second_manual")
+    private Boolean secondManual;
+
     // Getters & Setters for all fields
 
 @Override
@@ -301,4 +307,10 @@ public String toString() {
 
     public String getScale2() { return scale2; }
     public void setScale2(String scale2) { this.scale2 = scale2; }
+
+    public Boolean getFirstManual() { return firstManual; }
+    public void setFirstManual(Boolean firstManual) { this.firstManual = firstManual; }
+
+    public Boolean getSecondManual() { return secondManual; }
+    public void setSecondManual(Boolean secondManual) { this.secondManual = secondManual; }
 }

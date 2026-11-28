@@ -79,9 +79,14 @@ public class DatabaseInitService {
                 capdate TIMESTAMPTZ DEFAULT NOW(),
                 remark TEXT,
                 scale_1 VARCHAR(20),
-                scale_2 VARCHAR(20)
+                scale_2 VARCHAR(20),
+                first_manual BOOLEAN DEFAULT FALSE,
+                second_manual BOOLEAN DEFAULT FALSE
             );
         """);
+        // Existing installs: add the manual-entry flags if they are not there yet
+        jdbc.execute("ALTER TABLE transact ADD COLUMN IF NOT EXISTS first_manual BOOLEAN DEFAULT FALSE;");
+        jdbc.execute("ALTER TABLE transact ADD COLUMN IF NOT EXISTS second_manual BOOLEAN DEFAULT FALSE;");
 
         jdbc.execute("""
             CREATE TABLE IF NOT EXISTS deleted_transact (
@@ -157,9 +162,12 @@ public class DatabaseInitService {
                 adjust_decimal INT,
                 capacity DOUBLE PRECISION NOT NULL,
                 resolution DOUBLE PRECISION NOT NULL,
-                edit TEXT
+                edit TEXT,
+                manual_entry BOOLEAN DEFAULT FALSE
             );
         """);
+        // Existing installs: add the manual-entry switch if it is not there yet
+        jdbc.execute("ALTER TABLE print_type ADD COLUMN IF NOT EXISTS manual_entry BOOLEAN DEFAULT FALSE;");
         
         jdbc.execute("""
             CREATE TABLE IF NOT EXISTS users (

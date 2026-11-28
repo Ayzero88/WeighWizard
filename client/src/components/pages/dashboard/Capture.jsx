@@ -6,7 +6,7 @@ import CustomerDetails from '../capturecomponents/CustomerDetails';
 
 const Capture = ({ setShowDashBoard, setShowExp, showAlert,  setDecimalSet, decimalSet, setIsToggle, isToggle,
   wsRef, tareRef, readingRef, startWebSocket, stopWebSocket, weight, setWeight, showStop, setShowStop, showTare, 
-  setShowTare, weights, decimalSets, enabledScales, multiScale,  ticketField, setTicketField
+  setShowTare, weights, decimalSets, scaleSettings, user, enabledScales, multiScale,  ticketField, setTicketField
   }) => {
   
   const [showCap, setShowCap] = useState(false);
@@ -22,6 +22,8 @@ const Capture = ({ setShowDashBoard, setShowExp, showAlert,  setDecimalSet, deci
     istCap: "", secCap: "", tareCap: "", netCap: "", grossCap: "",
     fDate: "", sDate: "", tDate: "", gDate: "", nDate: "", capDate: "",
     scale1: "", scale2: "",
+    istManual: false, secManual: false, tareManual: false, grossManual: false,
+    firstManual: false, secondManual: false,
   });
 
   const [showPreview, setShowPreview] = useState(false);
@@ -39,6 +41,8 @@ const Capture = ({ setShowDashBoard, setShowExp, showAlert,  setDecimalSet, deci
       ...prev,
       istCap: "", secCap: "", tareCap: "", netCap: "", grossCap: "", capDate: "",
       scale1: "", scale2: "",
+      istManual: false, secManual: false, tareManual: false, grossManual: false,
+      firstManual: false, secondManual: false,
     }));
   };
 
@@ -137,6 +141,8 @@ const Capture = ({ setShowDashBoard, setShowExp, showAlert,  setDecimalSet, deci
                   readingRef={readingRef}
                   weights={weights}
                   decimalSets={decimalSets}
+                  scaleSettings={scaleSettings}
+                  user={user}
                   enabledScales={enabledScales}
                   handleInputChange={handleInputChange}
 

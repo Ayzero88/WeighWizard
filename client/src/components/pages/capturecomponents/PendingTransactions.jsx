@@ -112,7 +112,9 @@ const PendingTransactions = ({
                 tareCap: transaction.tareWeight, netCap: transaction.netWeight,
                 grossCap: transaction.grossWeight, fDate: transaction.fwDate,
                 sDate: transaction.swDate, tDate: transaction.twDate,
-                gDate: transaction.gwDate, nDate: transaction.nwDate
+                gDate: transaction.gwDate, nDate: transaction.nwDate,
+                istManual: !!transaction.firstManual, firstManual: !!transaction.firstManual,
+                secManual: false, secondManual: false, tareManual: false, grossManual: false
               }));
 
               const ops_type_lowercase = transaction?.opsType.toLowerCase();
