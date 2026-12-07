@@ -17,32 +17,103 @@ const CameraPanel = ({ camera }) => {
 
         let stream = null;
         let cancelled = false;
+        let retries = 0;
+        let restartTimer = null;
+        let watchdog = null;
+        let lastTime = -1;
+        let stalledChecks = 0;
         const deviceId = localStorage.getItem(`weighwiz-camera-${slot.toLowerCase()}-device`) || '';
+
+        const stopStream = () => {
+            if (stream) stream.getTracks().forEach((track) => track.stop());
+            stream = null;
+        };
+
+        const scheduleRestart = (reason) => {
+            if (cancelled || restartTimer) return;
+            if (retries >= 3) {
+                setError('USB camera stopped. Close this window, check the camera is not in use by another app, then open Camera View again.');
+                return;
+            }
+            retries += 1;
+            console.warn(`USB camera ${slot} restarting (${reason}), attempt ${retries}`);
+            restartTimer = setTimeout(() => {
+                restartTimer = null;
+                stopStream();
+                start();
+            }, 600);
+        };
 
         const start = async () => {
             try {
-                const constraints = {
-                    video: deviceId ? { deviceId: { exact: deviceId } } : true,
-                    audio: false,
+                const videoConstraints = {
+                    width: { ideal: 1280 },
+                    height: { ideal: 720 },
+                    frameRate: { ideal: 30, max: 30 },
                 };
-                stream = await navigator.mediaDevices.getUserMedia(constraints);
+                if (deviceId) videoConstraints.deviceId = { exact: deviceId };
+
+                try {
+                    stream = await navigator.mediaDevices.getUserMedia({ video: videoConstraints, audio: false });
+                } catch (err) {
+                    // Saved camera may have been unplugged or changed; fall back to default.
+                    if (!deviceId || (err.name !== 'OverconstrainedError' && err.name !== 'NotFoundError')) throw err;
+                    delete videoConstraints.deviceId;
+                    stream = await navigator.mediaDevices.getUserMedia({ video: videoConstraints, audio: false });
+                }
+
                 if (cancelled) {
-                    stream.getTracks().forEach((track) => track.stop());
+                    stopStream();
                     return;
                 }
-                if (videoRef.current) {
-                    videoRef.current.srcObject = stream;
+
+                stream.getVideoTracks().forEach((track) => {
+                    track.onended = () => scheduleRestart('track ended');
+                    track.onmute = () => scheduleRestart('track muted');
+                });
+
+                const video = videoRef.current;
+                if (video) {
+                    video.srcObject = stream;
+                    video.onstalled = () => scheduleRestart('video stalled');
+                    video.onended = () => scheduleRestart('video ended');
+                    await video.play();
                 }
+                setError('');
             } catch (err) {
                 console.error(err);
-                setError('USB camera could not start. Check the camera and browser permission.');
+                if (!cancelled) {
+                    if (retries < 3) scheduleRestart('start failed');
+                    else setError('USB camera could not start. Check the camera, browser permission, and that no other app is using it.');
+                }
             }
         };
+
+        // Watchdog: if playback time stops advancing, the feed has gone black.
+        watchdog = setInterval(() => {
+            const video = videoRef.current;
+            if (cancelled || !video || !stream) return;
+            if (video.readyState >= 2 && !video.paused) {
+                if (video.currentTime === lastTime) {
+                    stalledChecks += 1;
+                    if (stalledChecks >= 3) {
+                        stalledChecks = 0;
+                        scheduleRestart('feed frozen');
+                    }
+                } else {
+                    stalledChecks = 0;
+                    lastTime = video.currentTime;
+                    retries = 0;
+                }
+            }
+        }, 1000);
 
         start();
         return () => {
             cancelled = true;
-            if (stream) stream.getTracks().forEach((track) => track.stop());
+            if (restartTimer) clearTimeout(restartTimer);
+            if (watchdog) clearInterval(watchdog);
+            stopStream();
         };
     }, [camera.enabled, camera.type, slot]);
 
