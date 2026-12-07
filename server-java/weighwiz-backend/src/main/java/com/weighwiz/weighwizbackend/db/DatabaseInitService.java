@@ -203,6 +203,17 @@ public class DatabaseInitService {
                 date_created TIMESTAMPTZ DEFAULT NOW()
             );
         """);
+
+        // Paid Camera feature: one row per slot (FRONT id 1, BACK id 2)
+        jdbc.execute("""
+            CREATE TABLE IF NOT EXISTS camera_config (
+                id BIGINT PRIMARY KEY,
+                slot TEXT UNIQUE NOT NULL,
+                type TEXT NOT NULL DEFAULT 'IP',
+                enabled BOOLEAN NOT NULL DEFAULT FALSE,
+                stream_url TEXT
+            );
+        """);
     }
 }
     
