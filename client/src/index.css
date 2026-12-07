@@ -1617,6 +1617,8 @@ select {
 .camera-settings{
   padding: 1rem;
   overflow-y: auto;
+  width: min(56rem, 92vw);
+  box-sizing: border-box;
 }
 .camera-setting-card{
   border: 1px solid #ccc;
@@ -1626,7 +1628,8 @@ select {
   display: flex;
   flex-direction: column;
   gap: 0.8rem;
-  max-width: 42rem;
+  width: 100%;
+  box-sizing: border-box;
 }
 .camera-setting-card label{
   display: flex;
@@ -1656,7 +1659,7 @@ select {
   border: 1px solid #e6c65c;
   border-radius: 0.25rem;
   padding: 0.8rem;
-  max-width: 42rem;
+  width: 100%; box-sizing: border-box;
 }
 @media(max-width: 700px){
   .camera-grid{ grid-template-columns: 1fr; }
