@@ -19,9 +19,6 @@ const CameraPanel = ({ camera }) => {
         let cancelled = false;
         let retries = 0;
         let restartTimer = null;
-        let watchdog = null;
-        let lastTime = -1;
-        let stalledChecks = 0;
         const deviceId = localStorage.getItem(`weighwiz-camera-${slot.toLowerCase()}-device`) || '';
 
         const stopStream = () => {
@@ -47,8 +44,8 @@ const CameraPanel = ({ camera }) => {
         const start = async () => {
             try {
                 const videoConstraints = {
-                    width: { ideal: 1280 },
-                    height: { ideal: 720 },
+                    width: { ideal: 640 },
+                    height: { ideal: 480 },
                     frameRate: { ideal: 30, max: 30 },
                 };
                 if (deviceId) videoConstraints.deviceId = { exact: deviceId };
@@ -69,13 +66,11 @@ const CameraPanel = ({ camera }) => {
 
                 stream.getVideoTracks().forEach((track) => {
                     track.onended = () => scheduleRestart('track ended');
-                    track.onmute = () => scheduleRestart('track muted');
                 });
 
                 const video = videoRef.current;
                 if (video) {
                     video.srcObject = stream;
-                    video.onstalled = () => scheduleRestart('video stalled');
                     video.onended = () => scheduleRestart('video ended');
                     await video.play();
                 }
@@ -89,30 +84,10 @@ const CameraPanel = ({ camera }) => {
             }
         };
 
-        // Watchdog: if playback time stops advancing, the feed has gone black.
-        watchdog = setInterval(() => {
-            const video = videoRef.current;
-            if (cancelled || !video || !stream) return;
-            if (video.readyState >= 2 && !video.paused) {
-                if (video.currentTime === lastTime) {
-                    stalledChecks += 1;
-                    if (stalledChecks >= 3) {
-                        stalledChecks = 0;
-                        scheduleRestart('feed frozen');
-                    }
-                } else {
-                    stalledChecks = 0;
-                    lastTime = video.currentTime;
-                    retries = 0;
-                }
-            }
-        }, 1000);
-
         start();
         return () => {
             cancelled = true;
             if (restartTimer) clearTimeout(restartTimer);
-            if (watchdog) clearInterval(watchdog);
             stopStream();
         };
     }, [camera.enabled, camera.type, slot]);
