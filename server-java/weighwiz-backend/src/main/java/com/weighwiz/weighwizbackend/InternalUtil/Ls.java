@@ -385,6 +385,19 @@ public class Ls {
         return currentLicence.getScales();
     }
 
+    // Paid features the current licence allows, e.g. CAMERA. Like the extra
+    // scales, only a signed licence carrying the feature turns it on.
+    public List<String> licenceFeatures() {
+        state();
+        if (currentLicence == null || currentLicence.getFeatures() == null) return List.of();
+        return currentLicence.getFeatures();
+    }
+
+    public boolean cameraEnabled() {
+        State s = state();
+        return s != State.INVALID && licenceFeatures().contains("CAMERA");
+    }
+
     public void i() throws IOException {
         lastChecked = 0;
             Path folderPath = Path.of(a);

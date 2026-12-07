@@ -1560,3 +1560,104 @@ select {
    
   }
 }
+/* paid camera feature */
+.camera-btn{
+  background-color: darkblue;
+  color: #fff;
+  border: none;
+  border-radius: 0.25rem;
+  padding: 0.6rem 1rem;
+  margin: 1rem 0 0 1rem;
+  cursor: pointer;
+}
+.camera-overlay{
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.65);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 1rem;
+}
+.camera-window{
+  background: #fff;
+  width: min(1100px, 100%);
+  max-height: 92vh;
+  overflow-y: auto;
+  border-radius: 0.5rem;
+  padding: 1rem;
+}
+.camera-window-head{
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.camera-window-head button{
+  background: none;
+  border: none;
+  font-size: 1.2rem;
+  cursor: pointer;
+}
+.camera-grid{
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+.camera-panel img,
+.camera-panel video{
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  background: #000;
+  border-radius: 0.25rem;
+}
+.camera-empty{ color: #555; }
+.camera-error{ color: #b00020; }
+.camera-settings{
+  padding: 1rem;
+  overflow-y: auto;
+}
+.camera-setting-card{
+  border: 1px solid #ccc;
+  border-radius: 0.5rem;
+  padding: 1rem;
+  margin-bottom: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  max-width: 42rem;
+}
+.camera-setting-card label{
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+.camera-setting-card label:has(input[type='checkbox']){
+  flex-direction: row;
+  align-items: center;
+}
+.camera-setting-card input,
+.camera-setting-card select{
+  padding: 0.5rem;
+}
+.camera-setting-card button{
+  background-color: darkblue;
+  color: #fff;
+  border: none;
+  border-radius: 0.25rem;
+  padding: 0.6rem 1rem;
+  cursor: pointer;
+  align-self: flex-start;
+}
+.camera-setting-card button:disabled{ opacity: 0.5; cursor: not-allowed; }
+.camera-locked{
+  background: #fff3cd;
+  border: 1px solid #e6c65c;
+  border-radius: 0.25rem;
+  padding: 0.8rem;
+  max-width: 42rem;
+}
+@media(max-width: 700px){
+  .camera-grid{ grid-template-columns: 1fr; }
+}

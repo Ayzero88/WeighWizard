@@ -41,6 +41,8 @@ public class Lc {
         response.put("trial", trial);
         response.put("customerName", a.customerName());
         response.put("scales", a.licenceScales());
+        response.put("features", a.licenceFeatures());
+        response.put("camera", a.cameraEnabled());
 
         return response;
     }

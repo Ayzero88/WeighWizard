@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { FaDatabase, FaWeight, FaDashcube,FaLink, FaCamera, FaTimes, FaArrowUp, FaPrint, FaCog, FaRedo, FaTable } from 'react-icons/fa';
+import { FaDatabase, FaWeight, FaDashcube,FaLink, FaCamera, FaTimes, FaArrowUp, FaPrint, FaCog, FaRedo, FaTable, FaVideo } from 'react-icons/fa';
 import cableImage from '../../asset/UI/connects.svg';
 import { FiArrowLeft, FiArrowRight, FiLogOut} from 'react-icons/fi';
 import DataBaseConfig from './DataBaseConfig';
@@ -10,6 +10,7 @@ import Logo from '../../reuse/Logo';
 import UpdateScaleConfig from './UpdateScaleConfig';
 import Capture from './Capture';
 import PrintType from './PrintType';
+import CameraSettings from './CameraSettings';
 import Service from './Service';
 import CreateTabs from './CreateTabs';
 import Tooltip from '../../reuse/Tooltip';
@@ -163,6 +164,10 @@ const DashBoard = ({homeComponent, setHomeComponent, content, setContent,  handl
                 cont = {createTabs: true};
                 setContent(cont);
                 break;
+            case 9:
+                cont = {cameraSettings: true};
+                setContent(cont);
+                break;
             default:
                 cont = {home: true};
                 setContent(cont);
@@ -248,6 +253,7 @@ const DashBoard = ({homeComponent, setHomeComponent, content, setContent,  handl
                             {["superadmin", "admin"].includes(user?.role) && <li onClick={()=>handleContents(5)}> <FaLink color='#fff'/> Test Connection </li>}
                             {["superadmin", "admin", "operator"].includes(user?.role) && <li onClick={()=>handleContents(6)}> <FaCamera color='#fff'/> Capture Weight</li>}
                             {["superadmin", "admin", "operator"].includes(user?.role) && <li onClick={()=>handleContents(7)}> <FaCog color='#fff'/> Service Center</li>}
+                            {["superadmin"].includes(user?.role) && <li onClick={()=>handleContents(9)}> <FaVideo color='#fff'/> Camera Settings</li>}
                             {remainingDays > 0 && ["superadmin", "admin", "operator"].includes(user?.role) && <li className='trial-days'>Remaining Days: {remainingDays <= 0 ? "Expired" : remainingDays}</li>}
                     
                     </ul>
@@ -327,6 +333,12 @@ const DashBoard = ({homeComponent, setHomeComponent, content, setContent,  handl
                     ticketField={ticketField}
                     setTicketField={setTicketField}
                 />
+              </RequireRole>
+            }
+
+            {content.cameraSettings &&
+              <RequireRole allowedRoles={["superadmin"]} showAlert={showAlert} setComp={setContent} comp='home'>
+                <CameraSettings showAlert={showAlert}/>
               </RequireRole>
             }
 

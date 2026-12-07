@@ -3,6 +3,10 @@ import Preview from '../capturecomponents/Preview';
 import PendingTransactions from '../capturecomponents/PendingTransactions';
 import Capturing from '../capturecomponents/Capturing';
 import CustomerDetails from '../capturecomponents/CustomerDetails';
+import CameraView from '../capturecomponents/CameraView';
+import axios from 'axios';
+import { FaVideo } from 'react-icons/fa';
+import { BaseUrl } from '../../reuse/BaseUrl';
 
 const Capture = ({ setShowDashBoard, setShowExp, showAlert,  setDecimalSet, decimalSet, setIsToggle, isToggle,
   wsRef, tareRef, readingRef, startWebSocket, stopWebSocket, weight, setWeight, showStop, setShowStop, showTare, 
@@ -27,6 +31,8 @@ const Capture = ({ setShowDashBoard, setShowExp, showAlert,  setDecimalSet, deci
   });
 
   const [showPreview, setShowPreview] = useState(false);
+  const [cameraEnabled, setCameraEnabled] = useState(false);
+  const [showCamera, setShowCamera] = useState(false);
   const [operator, setOperator] = useState("");
   const [firstOperator, setFirstOperator] = useState(null);
 
@@ -69,9 +75,22 @@ const Capture = ({ setShowDashBoard, setShowExp, showAlert,  setDecimalSet, deci
      handleOperator();
   }, [showPreview]);
 
+  // Paid Camera feature: the button only shows when the licence carries CAMERA.
+  useEffect(()=>{
+     axios.get(`${BaseUrl}/camera/config`)
+        .then((res) => setCameraEnabled(!!res.data.featureEnabled))
+        .catch(() => setCameraEnabled(false));
+  }, []);
+
 
   return (
     <>
+        {cameraEnabled && !showPreview &&
+          <button type='button' className='camera-btn' onClick={() => setShowCamera(true)}>
+            <FaVideo /> Camera View
+          </button>
+        }
+        {showCamera && <CameraView onClose={() => setShowCamera(false)} />}
         {!showPreview ? 
         <div className='capture-wrap'>
           

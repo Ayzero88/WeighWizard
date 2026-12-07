@@ -10,9 +10,11 @@
 //   into the app source (files listed in the output), then rebuild the app.
 //
 //   Issue a licence key for a customer:
-//     java LicenceKeyGen.java issue my-private-key.txt <machineId> <customerName> <FULL|TRIAL> <scales> <days>
+//     java LicenceKeyGen.java issue my-private-key.txt <machineId> <customerName> <FULL|TRIAL> <scales> <days> [features]
 //   Example (permanent, Scales 1 and 2):
 //     java LicenceKeyGen.java issue my-private-key.txt 9f2c... "Acme Ltd" FULL GATE_1,GATE_2 0
+//   Example (permanent, Scale 1, paid Camera feature):
+//     java LicenceKeyGen.java issue my-private-key.txt 9f2c... "Acme Ltd" FULL GATE_1 0 CAMERA
 //   Example (30-day trial, Scale 1 only):
 //     java LicenceKeyGen.java issue my-private-key.txt 9f2c... "Acme Ltd" TRIAL GATE_1 30
 //   days = 0 means permanent. Negative days makes an already-expired key
@@ -43,7 +45,7 @@ public class LicenceKeyGen {
         } else {
             System.out.println("Usage:");
             System.out.println("  java LicenceKeyGen.java newkeypair <privateKeyFile>");
-            System.out.println("  java LicenceKeyGen.java issue <privateKeyFile> <machineId> <customerName> <FULL|TRIAL> <scalesCsv> <days>");
+            System.out.println("  java LicenceKeyGen.java issue <privateKeyFile> <machineId> <customerName> <FULL|TRIAL> <scalesCsv> <days> [featuresCsv]");
         }
     }
 
@@ -106,6 +108,7 @@ public class LicenceKeyGen {
         String type = args[4].toUpperCase();
         String scalesCsv = args[5];
         long days = Long.parseLong(args[6]);
+        String featuresCsv = args.length >= 8 ? args[7] : "";
 
         long now = System.currentTimeMillis();
         long expiry = days == 0 ? 0 : now + days * 86_400_000L;
@@ -118,6 +121,16 @@ public class LicenceKeyGen {
         }
         scalesJson.append("]");
 
+        StringBuilder featuresJson = new StringBuilder("[");
+        if (!featuresCsv.isBlank() && !"NONE".equalsIgnoreCase(featuresCsv)) {
+            String[] featureParts = featuresCsv.split(",");
+            for (int i = 0; i < featureParts.length; i++) {
+                if (i > 0) featuresJson.append(",");
+                featuresJson.append("\"").append(featureParts[i].trim().toUpperCase()).append("\"");
+            }
+        }
+        featuresJson.append("]");
+
         String json = "{"
                 + "\"machineId\":\"" + esc(machineId) + "\","
                 + "\"installDate\":0,"
@@ -127,6 +140,7 @@ public class LicenceKeyGen {
                 + "\"customerName\":\"" + esc(customerName) + "\","
                 + "\"type\":\"" + esc(type) + "\","
                 + "\"scales\":" + scalesJson + ","
+                + "\"features\":" + featuresJson + ","
                 + "\"issuedDate\":" + now
                 + "}";
 
@@ -140,7 +154,8 @@ public class LicenceKeyGen {
         System.arraycopy(jsonBytes, 0, combined, 0, jsonBytes.length);
         System.arraycopy(signature, 0, combined, jsonBytes.length, signature.length);
 
-        System.out.println("Licence key for " + customerName + " (" + type + ", scales " + scalesCsv + ", "
+        System.out.println("Licence key for " + customerName + " (" + type + ", scales " + scalesCsv
+                + (featuresCsv.isBlank() ? "" : ", features " + featuresCsv) + ", "
                 + (days == 0 ? "permanent" : days + " days") + "):");
         System.out.println(Base64.getEncoder().encodeToString(combined));
     }

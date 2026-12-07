@@ -27,8 +27,15 @@ public class JwtAuthFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         String header = request.getHeader("Authorization");
+        String token = null;
         if (header != null && header.startsWith("Bearer ")) {
-            String token = header.substring(7);
+            token = header.substring(7);
+        } else if (request.getRequestURI().matches("/camera/(FRONT|BACK|front|back)/stream")) {
+            // The Capture pop-out shows the MJPEG feed as an image, which cannot
+            // send an Authorization header, so this one route takes ?token=.
+            token = request.getParameter("token");
+        }
+        if (token != null) {
             if (jwtService.isValid(token)) {
                 String username = jwtService.extractUsername(token);
                 String role = jwtService.extractRole(token);

@@ -18,6 +18,7 @@ public class Ld {
     private String customerName;
     private String type; // "TRIAL" or "FULL"
     private List<String> scales; // scale ids this licence allows, e.g. ["GATE_1","GATE_2"]
+    private List<String> features; // paid features this licence allows, e.g. ["CAMERA"]
     private long issuedDate;
 
     public String getMachineId() { return machineId; }
@@ -43,6 +44,9 @@ public class Ld {
 
     public List<String> getScales() { return scales; }
     public void setScales(List<String> scales) { this.scales = scales; }
+
+    public List<String> getFeatures() { return features; }
+    public void setFeatures(List<String> features) { this.features = features; }
 
     public long getIssuedDate() { return issuedDate; }
     public void setIssuedDate(long issuedDate) { this.issuedDate = issuedDate; }

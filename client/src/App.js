@@ -30,6 +30,7 @@ const App = () => {
           test: false,
           capture: false,
           service: false,
+          cameraSettings: false,
       });
     const [loading, setLoading] = useState(true);
     
