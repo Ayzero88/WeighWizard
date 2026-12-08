@@ -22,18 +22,27 @@ const CameraPanel = ({ camera }) => {
 
 
 
+        let retryTimer = null;
         const start = async () => {
             try {
-                const videoConstraints = {
-                    width: { ideal: 640 },
-                    height: { ideal: 480 },
-                    frameRate: { ideal: 30, max: 30 },
-                };
-                if (deviceId) videoConstraints.deviceId = { exact: deviceId };
+                // Plain request, like a normal video call. Forcing a size or
+                // frame rate made this camera drop to black.
+                const videoConstraints = deviceId ? { deviceId: { exact: deviceId } } : true;
                 stream = await navigator.mediaDevices.getUserMedia({ video: videoConstraints, audio: false });
                 if (cancelled) {
                     stream.getTracks().forEach((track) => track.stop());
                     return;
+                }
+                const track = stream.getVideoTracks()[0];
+                const recover = () => {
+                    if (cancelled) return;
+                    if (stream) stream.getTracks().forEach((t) => t.stop());
+                    stream = null;
+                    retryTimer = setTimeout(start, 1000);
+                };
+                if (track) {
+                    track.onended = recover;
+                    track.onmute = () => { retryTimer = setTimeout(() => { if (track.muted) recover(); }, 3000); };
                 }
                 const video = videoRef.current;
                 if (video) {
@@ -43,13 +52,17 @@ const CameraPanel = ({ camera }) => {
                 setError('');
             } catch (err) {
                 console.error(err);
-                if (!cancelled) setError('USB camera could not start. Check the camera, browser permission, and that no other app is using it.');
+                if (!cancelled) {
+                    setError('USB camera could not start. Check the camera, browser permission, and that no other app is using it.');
+                    retryTimer = setTimeout(start, 3000);
+                }
             }
         };
 
         start();
         return () => {
             cancelled = true;
+            if (retryTimer) clearTimeout(retryTimer);
             if (stream) stream.getTracks().forEach((track) => track.stop());
         };
     }, [camera.enabled, camera.type, slot]);
