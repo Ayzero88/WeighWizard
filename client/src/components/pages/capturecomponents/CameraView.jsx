@@ -22,7 +22,6 @@ const CameraPanel = ({ camera }) => {
 
 
 
-        let retryTimer = null;
         const start = async () => {
             try {
                 // Plain request, like a normal video call. Forcing a size or
@@ -32,16 +31,6 @@ const CameraPanel = ({ camera }) => {
                 if (cancelled) {
                     stream.getTracks().forEach((track) => track.stop());
                     return;
-                }
-                const track = stream.getVideoTracks()[0];
-                const recover = () => {
-                    if (cancelled) return;
-                    if (stream) stream.getTracks().forEach((t) => t.stop());
-                    stream = null;
-                    retryTimer = setTimeout(start, 1000);
-                };
-                if (track) {
-                    track.onended = recover;
                 }
                 const video = videoRef.current;
                 if (video) {
@@ -53,7 +42,6 @@ const CameraPanel = ({ camera }) => {
                 console.error(err);
                 if (!cancelled) {
                     setError(`USB camera could not start (${err.name}). Check the camera, browser permission, and that no other app is using it.`);
-                    retryTimer = setTimeout(start, 5000);
                 }
             }
         };
@@ -61,7 +49,6 @@ const CameraPanel = ({ camera }) => {
         start();
         return () => {
             cancelled = true;
-            if (retryTimer) clearTimeout(retryTimer);
             if (stream) stream.getTracks().forEach((track) => track.stop());
         };
     }, [camera.enabled, camera.type, slot]);
