@@ -28,13 +28,7 @@ const CameraPanel = ({ camera }) => {
                 // Plain request, like a normal video call. Forcing a size or
                 // frame rate made this camera drop to black.
                 const videoConstraints = deviceId ? { deviceId: { exact: deviceId } } : true;
-                try {
-                    stream = await navigator.mediaDevices.getUserMedia({ video: videoConstraints, audio: false });
-                } catch (firstErr) {
-                    // Saved camera id can go stale after unplug/replug.
-                    if (!deviceId) throw firstErr;
-                    stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
-                }
+                stream = await navigator.mediaDevices.getUserMedia({ video: videoConstraints, audio: false });
                 if (cancelled) {
                     stream.getTracks().forEach((track) => track.stop());
                     return;
