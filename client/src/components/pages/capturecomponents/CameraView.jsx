@@ -6,44 +6,6 @@ import { BaseUrl } from '../../reuse/BaseUrl';
 // Pop-out window with the front and back weighbridge camera views.
 // IP cameras stream through the backend; USB cameras play in the browser.
 
-// One physical USB camera must only be opened once. If Front and Back point
-// at the same camera, both panels share the single stream instead of each
-// requesting it, which made the feed cycle black.
-const sharedUsbStreams = new Map();
-
-const acquireUsbStream = (deviceId) => {
-    const key = deviceId || 'default';
-    let entry = sharedUsbStreams.get(key);
-    if (!entry) {
-        const videoConstraints = {
-            width: { ideal: 640 },
-            height: { ideal: 480 },
-            frameRate: { ideal: 30, max: 30 },
-        };
-        if (deviceId) videoConstraints.deviceId = { exact: deviceId };
-        entry = {
-            refs: 0,
-            promise: navigator.mediaDevices.getUserMedia({ video: videoConstraints, audio: false })
-                .catch((err) => {
-                    if (!deviceId || (err.name !== 'OverconstrainedError' && err.name !== 'NotFoundError')) throw err;
-                    delete videoConstraints.deviceId;
-                    return navigator.mediaDevices.getUserMedia({ video: videoConstraints, audio: false });
-                }),
-        };
-        sharedUsbStreams.set(key, entry);
-    }
-    entry.refs += 1;
-    return entry;
-};
-
-const releaseUsbStream = (deviceId, entry) => {
-    const key = deviceId || 'default';
-    entry.refs -= 1;
-    if (entry.refs <= 0) {
-        sharedUsbStreams.delete(key);
-        entry.promise.then((stream) => stream.getTracks().forEach((track) => track.stop())).catch(() => {});
-    }
-};
 const CameraPanel = ({ camera }) => {
     const videoRef = useRef(null);
     const [error, setError] = useState('');
@@ -60,12 +22,19 @@ const CameraPanel = ({ camera }) => {
 
 
 
-        let entry = null;
         const start = async () => {
             try {
-                entry = acquireUsbStream(deviceId);
-                stream = await entry.promise;
-                if (cancelled) return;
+                const videoConstraints = {
+                    width: { ideal: 640 },
+                    height: { ideal: 480 },
+                    frameRate: { ideal: 30, max: 30 },
+                };
+                if (deviceId) videoConstraints.deviceId = { exact: deviceId };
+                stream = await navigator.mediaDevices.getUserMedia({ video: videoConstraints, audio: false });
+                if (cancelled) {
+                    stream.getTracks().forEach((track) => track.stop());
+                    return;
+                }
                 const video = videoRef.current;
                 if (video) {
                     video.srcObject = stream;
@@ -81,7 +50,7 @@ const CameraPanel = ({ camera }) => {
         start();
         return () => {
             cancelled = true;
-            if (entry) releaseUsbStream(deviceId, entry);
+            if (stream) stream.getTracks().forEach((track) => track.stop());
         };
     }, [camera.enabled, camera.type, slot]);
 
