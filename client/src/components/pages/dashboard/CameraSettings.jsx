@@ -43,13 +43,22 @@ const CameraSettings = ({ showAlert }) => {
 
     const loadUsbDevices = async () => {
         try {
-            const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
-            stream.getTracks().forEach((track) => track.stop());
-            const devices = await navigator.mediaDevices.enumerateDevices();
-            setUsbDevices(devices.filter((device) => device.kind === 'videoinput'));
+            // List first. Permission is already granted for this site, so
+            // names show without opening the camera. Opening it here first
+            // failed when the camera was busy and blocked the whole list.
+            let devices = await navigator.mediaDevices.enumerateDevices();
+            let videoDevices = devices.filter((device) => device.kind === 'videoinput');
+            if (!videoDevices.some((device) => device.label)) {
+                const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+                stream.getTracks().forEach((track) => track.stop());
+                devices = await navigator.mediaDevices.enumerateDevices();
+                videoDevices = devices.filter((device) => device.kind === 'videoinput');
+            }
+            setUsbDevices(videoDevices);
+            if (!videoDevices.length) showAlert('No USB camera found on this PC.', 'error');
         } catch (err) {
             console.error(err);
-            showAlert('USB cameras could not be listed. Check the camera and browser permission.', 'error');
+            showAlert(`USB cameras could not be listed (${err.name}). Check the camera and browser permission.`, 'error');
         }
     };
 
