@@ -48,12 +48,11 @@ const CameraPanel = ({ camera }) => {
                 };
                 if (track) {
                     track.onended = recover;
-                    track.onmute = () => { retryTimer = setTimeout(() => { if (track.muted) recover(); }, 3000); };
                 }
                 const video = videoRef.current;
                 if (video) {
                     video.srcObject = stream;
-                    await video.play();
+                    try { await video.play(); } catch (playErr) { console.error(playErr); }
                 }
                 setError('');
             } catch (err) {
