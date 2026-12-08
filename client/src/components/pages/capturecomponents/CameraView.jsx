@@ -28,7 +28,13 @@ const CameraPanel = ({ camera }) => {
                 // Plain request, like a normal video call. Forcing a size or
                 // frame rate made this camera drop to black.
                 const videoConstraints = deviceId ? { deviceId: { exact: deviceId } } : true;
-                stream = await navigator.mediaDevices.getUserMedia({ video: videoConstraints, audio: false });
+                try {
+                    stream = await navigator.mediaDevices.getUserMedia({ video: videoConstraints, audio: false });
+                } catch (firstErr) {
+                    // Saved camera id can go stale after unplug/replug.
+                    if (!deviceId) throw firstErr;
+                    stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+                }
                 if (cancelled) {
                     stream.getTracks().forEach((track) => track.stop());
                     return;
@@ -53,8 +59,8 @@ const CameraPanel = ({ camera }) => {
             } catch (err) {
                 console.error(err);
                 if (!cancelled) {
-                    setError('USB camera could not start. Check the camera, browser permission, and that no other app is using it.');
-                    retryTimer = setTimeout(start, 3000);
+                    setError(`USB camera could not start (${err.name}). Check the camera, browser permission, and that no other app is using it.`);
+                    retryTimer = setTimeout(start, 5000);
                 }
             }
         };
