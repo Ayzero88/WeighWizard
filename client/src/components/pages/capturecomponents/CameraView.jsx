@@ -31,7 +31,14 @@ const CameraPanel = ({ camera }) => {
         const start = async () => {
             try {
                 setStatus('Opening camera...');
-                const videoConstraints = deviceId ? { deviceId: { exact: deviceId } } : true;
+                // Light feed, like the Windows Camera app preview. A plain
+                // request lets Chrome pick a heavy mode this camera drops.
+                const videoConstraints = {
+                    ...(deviceId ? { deviceId: { exact: deviceId } } : {}),
+                    width: { ideal: 640 },
+                    height: { ideal: 480 },
+                    frameRate: { ideal: 15, max: 30 }
+                };
                 stream = await navigator.mediaDevices.getUserMedia({ video: videoConstraints, audio: false });
                 if (cancelled) { stopStream(); return; }
                 const track = stream.getVideoTracks()[0];
