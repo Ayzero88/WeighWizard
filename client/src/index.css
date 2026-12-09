@@ -544,7 +544,7 @@ form .submit:hover {
 .print-type form {
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  justify-content: flex-start;
   align-items: center;
   width: 100%;
   gap: 1rem;
