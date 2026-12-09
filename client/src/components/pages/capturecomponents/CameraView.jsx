@@ -9,6 +9,7 @@ import { BaseUrl } from '../../reuse/BaseUrl';
 const CameraPanel = ({ camera }) => {
     const videoRef = useRef(null);
     const [error, setError] = useState('');
+    const [status, setStatus] = useState('');
 
     const slot = camera.slot;
     const label = slot === 'FRONT' ? 'Front' : 'Back';
@@ -18,29 +19,45 @@ const CameraPanel = ({ camera }) => {
 
         let stream = null;
         let cancelled = false;
+        let reopenTimer = null;
+        let reopened = false;
         const deviceId = localStorage.getItem(`weighwiz-camera-${slot.toLowerCase()}-device`) || '';
 
-
+        const stopStream = () => {
+            if (stream) stream.getTracks().forEach((track) => track.stop());
+            stream = null;
+        };
 
         const start = async () => {
             try {
-                // Plain request, like a normal video call. Forcing a size or
-                // frame rate made this camera drop to black.
+                setStatus('Opening camera...');
                 const videoConstraints = deviceId ? { deviceId: { exact: deviceId } } : true;
                 stream = await navigator.mediaDevices.getUserMedia({ video: videoConstraints, audio: false });
-                if (cancelled) {
-                    stream.getTracks().forEach((track) => track.stop());
-                    return;
-                }
+                if (cancelled) { stopStream(); return; }
+                const track = stream.getVideoTracks()[0];
                 const video = videoRef.current;
                 if (video) {
                     video.srcObject = stream;
                     try { await video.play(); } catch (playErr) { console.error(playErr); }
                 }
                 setError('');
+                setStatus(`Live: ${track ? track.label : 'camera'}`);
+                if (track) {
+                    track.onmute = () => { if (!cancelled) setStatus('Camera stopped sending video (muted).'); };
+                    track.onunmute = () => { if (!cancelled) setStatus(`Live: ${track.label}`); };
+                    track.onended = () => {
+                        if (cancelled) return;
+                        setStatus('Camera ended. Reopening once...');
+                        if (!reopened) {
+                            reopened = true;
+                            reopenTimer = setTimeout(() => { stopStream(); start(); }, 1000);
+                        }
+                    };
+                }
             } catch (err) {
                 console.error(err);
                 if (!cancelled) {
+                    setStatus('');
                     setError(`USB camera could not start (${err.name}). Check the camera, browser permission, and that no other app is using it.`);
                 }
             }
@@ -49,7 +66,8 @@ const CameraPanel = ({ camera }) => {
         start();
         return () => {
             cancelled = true;
-            if (stream) stream.getTracks().forEach((track) => track.stop());
+            if (reopenTimer) clearTimeout(reopenTimer);
+            stopStream();
         };
     }, [camera.enabled, camera.type, slot]);
 
@@ -71,6 +89,7 @@ const CameraPanel = ({ camera }) => {
             {camera.enabled && camera.type === 'USB' && (
                 <video ref={videoRef} autoPlay muted playsInline />
             )}
+            {status && <p className='camera-empty'>{status}</p>}
             {error && <p className='camera-error'>{error}</p>}
         </div>
     );
