@@ -20,7 +20,7 @@ const CameraPanel = ({ camera }) => {
         let stream = null;
         let cancelled = false;
         let reopenTimer = null;
-        let reopened = false;
+        let muteTimer = null;
         const deviceId = localStorage.getItem(`weighwiz-camera-${slot.toLowerCase()}-device`) || '';
 
         const stopStream = () => {
@@ -43,16 +43,21 @@ const CameraPanel = ({ camera }) => {
                 setError('');
                 setStatus(`Live: ${track ? track.label : 'camera'}`);
                 if (track) {
-                    track.onmute = () => { if (!cancelled) setStatus('Camera stopped sending video (muted).'); };
-                    track.onunmute = () => { if (!cancelled) setStatus(`Live: ${track.label}`); };
-                    track.onended = () => {
-                        if (cancelled) return;
-                        setStatus('Camera ended. Reopening once...');
-                        if (!reopened) {
-                            reopened = true;
-                            reopenTimer = setTimeout(() => { stopStream(); start(); }, 1000);
-                        }
+                    const reopen = (why) => {
+                        if (cancelled || reopenTimer) return;
+                        setStatus(`${why} Reopening...`);
+                        reopenTimer = setTimeout(() => { reopenTimer = null; stopStream(); start(); }, 2000);
                     };
+                    track.onmute = () => {
+                        if (cancelled) return;
+                        setStatus('Camera stopped sending video (muted).');
+                        muteTimer = setTimeout(() => reopen('Camera stayed muted.'), 3000);
+                    };
+                    track.onunmute = () => {
+                        if (muteTimer) clearTimeout(muteTimer);
+                        if (!cancelled) setStatus(`Live: ${track.label}`);
+                    };
+                    track.onended = () => reopen('Camera ended.');
                 }
             } catch (err) {
                 console.error(err);
@@ -67,6 +72,7 @@ const CameraPanel = ({ camera }) => {
         return () => {
             cancelled = true;
             if (reopenTimer) clearTimeout(reopenTimer);
+            if (muteTimer) clearTimeout(muteTimer);
             stopStream();
         };
     }, [camera.enabled, camera.type, slot]);
