@@ -58,7 +58,6 @@ const CameraPanel = ({ camera }) => {
                     track.onmute = () => {
                         if (cancelled) return;
                         setStatus('Camera stopped sending video (muted).');
-                        muteTimer = setTimeout(() => reopen('Camera stayed muted.'), 3000);
                     };
                     track.onunmute = () => {
                         if (muteTimer) clearTimeout(muteTimer);
