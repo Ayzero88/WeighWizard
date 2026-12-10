@@ -3,6 +3,8 @@ const { spawn, exec } = require("child_process");
 const path = require("path");
 const http = require("http");
 const fs = require("fs");
+const crypto = require("crypto");
+const { execFile } = require("child_process");
 // TEST ONLY: turns off GPU acceleration. It must run before the app is ready.
 // If the first-run crash disappears with this line, the cause is the graphics driver.
 // app.disableHardwareAcceleration();
@@ -53,6 +55,91 @@ const jarPath = isPackaged
 const javaPath = isPackaged
   ? path.join(process.resourcesPath, "jre", "bin", javaBinary)
   : path.join(__dirname, "jre", "bin", javaBinary);
+
+// ---------- Bundled PostgreSQL (one-package installer) ----------
+const PG_PORT = 5433; // own port, never clashes with a Postgres already on the PC
+const pgBin = isPackaged
+  ? path.join(process.resourcesPath, "pgsql", "bin")
+  : path.join(__dirname, "pgsql", "bin");
+const pgData = path.join(app.getPath("userData"), "pgdata");
+const secretsPath = path.join(app.getPath("userData"), "secrets.json");
+const exe = (name) => path.join(pgBin, process.platform === "win32" ? `${name}.exe` : name);
+
+const loadSecrets = () => {
+  try {
+    const saved = JSON.parse(fs.readFileSync(secretsPath, "utf8"));
+    if (saved.dbPassword && saved.jwtSecret) return saved;
+  } catch {}
+  const fresh = {
+    dbPassword: crypto.randomBytes(24).toString("hex"),
+    jwtSecret: crypto.randomBytes(48).toString("hex"),
+  };
+  fs.writeFileSync(secretsPath, JSON.stringify(fresh, null, 2), { mode: 0o600 });
+  return fresh;
+};
+
+const runPg = (name, args, env = {}) =>
+  new Promise((resolve) => {
+    execFile(exe(name), args, { env: { ...process.env, ...env } }, (err, stdout, stderr) => {
+      resolve({ ok: !err, out: `${stdout || ""}${stderr || ""}`.trim() });
+    });
+  });
+
+const ensurePostgres = async () => {
+  if (!fs.existsSync(exe("initdb"))) {
+    log("ERROR", "Bundled PostgreSQL missing:", pgBin);
+    return false;
+  }
+  const secrets = loadSecrets();
+
+  if (!fs.existsSync(path.join(pgData, "PG_VERSION"))) {
+    log("INFO", "First run: creating the WeighWiz database cluster");
+    const pwFile = path.join(app.getPath("userData"), ".pgpw");
+    fs.writeFileSync(pwFile, secrets.dbPassword, { mode: 0o600 });
+    const init = await runPg("initdb", [
+      "-D", pgData, "-U", "weighwiz", "--auth=scram-sha-256",
+      `--pwfile=${pwFile}`, "-E", "UTF8",
+    ]);
+    try { fs.unlinkSync(pwFile); } catch {}
+    if (!init.ok) { log("ERROR", "initdb failed:", init.out); return false; }
+  }
+
+  const started = await runPg("pg_ctl", [
+    "-D", pgData, "-o", `-p ${PG_PORT} -h 127.0.0.1`,
+    "-l", path.join(app.getPath("userData"), "postgres.log"), "-w", "start",
+  ]);
+  if (!started.ok && !/already running/i.test(started.out)) {
+    log("ERROR", "PostgreSQL failed to start:", started.out);
+    return false;
+  }
+
+  // Create the database if this is the first start; "already exists" is fine.
+  await runPg("createdb", ["-h", "127.0.0.1", "-p", String(PG_PORT), "-U", "weighwiz", "weighwiz"],
+    { PGPASSWORD: secrets.dbPassword });
+  log("INFO", `Bundled PostgreSQL ready on port ${PG_PORT}`);
+  return true;
+};
+
+const stopPostgres = () => {
+  if (fs.existsSync(path.join(pgData, "PG_VERSION"))) {
+    execFile(exe("pg_ctl"), ["-D", pgData, "-m", "fast", "-w", "stop"], () => {});
+  }
+};
+
+const backendEnv = () => {
+  const secrets = loadSecrets();
+  return {
+    ...process.env,
+    SERVER_PORT: String(BACKEND_PORT),
+    SPRING_DATASOURCE_URL: `jdbc:postgresql://127.0.0.1:${PG_PORT}/weighwiz`,
+    SPRING_DATASOURCE_USERNAME: "weighwiz",
+    SPRING_DATASOURCE_PASSWORD: secrets.dbPassword,
+    APP_JWT_SECRET: secrets.jwtSecret,
+    WEIGHWIZ_PG_DUMP_PATH: exe("pg_dump"),
+    WEIGHWIZ_PG_RESTORE_PATH: exe("pg_restore"),
+    BACKUP_FOLDER: path.join(app.getPath("userData"), "backups"),
+  };
+};
 
 // ---------- Logging ----------
 const log = (level, ...messages) => {
@@ -330,7 +417,7 @@ const startBackend = () => {
   const child = spawn(
     javaPath,
     ["--enable-native-access=ALL-UNNAMED", `-DjSerialComm.library.path=${dllPath}`, "-jar", jarPath],
-    { env: { ...process.env } }
+    { env: backendEnv() }
   );
   backendProcess = child;
 
@@ -384,6 +471,10 @@ const startServer = async () => {
     return;
   }
 
+  if (!(await ensurePostgres())) {
+    showStartupError("Database failed to start. Check weighwiz.log");
+    return;
+  }
   await killStalePort();
   if (!startBackend()) return; // startBackend already showed the reason
 
@@ -513,6 +604,7 @@ process.on("uncaughtException", (error) => {
 app.on("window-all-closed", () => {
   log("WARN", "All windows closed; quitting the app");
   stopBackend();
+  stopPostgres();
   if (process.platform !== "darwin") app.quit();
 });
 

@@ -49,6 +49,13 @@
       {
         "from": "icon.ico",
         "to": "icon.ico"
+      },
+      {
+        "from": "pgsql",
+        "to": "pgsql",
+        "filter": [
+          "**/*"
+        ]
       }
     ],
     "win": {

@@ -15,11 +15,16 @@ import java.util.List;
 
 @Service
 public class DatabaseBackUpService {
-    private static final String PG_DUMP =
-        "C:\\Program Files\\PostgreSQL\\17\\bin\\pg_dump.exe";
+    @Value("${weighwiz.pg-dump-path:C:\\Program Files\\PostgreSQL\\17\\bin\\pg_dump.exe}")
+    private String pgDumpPath;
 
-    private static final String PG_RESTORE =
-        "C:\\Program Files\\PostgreSQL\\17\\bin\\pg_restore.exe";
+    @Value("${weighwiz.pg-restore-path:C:\\Program Files\\PostgreSQL\\17\\bin\\pg_restore.exe}")
+    private String pgRestorePath;
+
+    private String getDbPort() {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile(":(\d+)/").matcher(dbUrl);
+        return m.find() ? m.group(1) : "5432";
+    }
 
     private static final Logger logger = LoggerFactory.getLogger(Ls.class);
 
@@ -61,8 +66,8 @@ public String backupFullDatabase() throws IOException, InterruptedException {
     String filePath = fullDir.getAbsolutePath() + File.separator + fileName;
 
     ProcessBuilder pb = new ProcessBuilder(
-            PG_DUMP,
-            "-h", "localhost",
+            pgDumpPath,
+            "-h", "localhost", "-p", getDbPort(),
             "-U", dbUser,
             "-d", getDbName(),
             "-F", "c",
@@ -153,8 +158,8 @@ public void restoreFullDatabase(String fileName)
     String fullPath = backupFolder + File.separator + "full" + File.separator + fileName;
 
     ProcessBuilder pb = new ProcessBuilder(
-            PG_RESTORE,
-            "-h", "localhost",
+            pgRestorePath,
+            "-h", "localhost", "-p", getDbPort(),
             "-U", dbUser,
             "-d", getDbName(),
             "--clean",

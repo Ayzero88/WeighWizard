@@ -21,3 +21,20 @@ copies that runtime tree into the application resources without replacing or
 modifying it. In development and in packaged builds, the Electron launcher
 starts the backend using that bundled runtime rather than requiring a separately
 installed Java runtime.
+
+## One-package installer (customer shipping)
+
+The installer bundles Java, the backend jar, serial DLLs and PostgreSQL.
+The customer installs one file. Server mode creates its own database on
+first run (port 5433, data in %APPDATA%\weighwiz\pgdata) with a generated
+password and JWT secret per PC (secrets.json in the same folder). No
+application.yml is packaged into the jar; config passes by environment.
+
+Before building the installer on the packaging PC:
+1. Download the PostgreSQL Windows binaries zip (EDB, x86-64) and extract
+   it so the WeighWiz root contains pgsql\bin\initdb.exe (pgsql/ is
+   gitignored, it is very large).
+2. Build the client, copy it into the backend static folder, rebuild
+   weighwiz-backend-0.0.1-SNAPSHOT.jar.
+3. Make sure the jre folder is in the WeighWiz root.
+4. Run npm run dist. Ship only dist\WeighWiz Setup 1.0.0.exe.

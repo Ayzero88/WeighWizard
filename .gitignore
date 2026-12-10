@@ -102,3 +102,6 @@ server-java/weighwiz-backend/src/main/resources/static/
 my-private-key.txt
 *-private-key.txt
 *private*key*.txt
+
+# Bundled PostgreSQL binaries (downloaded at packaging time, very large)
+pgsql/
