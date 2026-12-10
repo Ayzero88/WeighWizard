@@ -16,7 +16,7 @@ import CreateTabs from './CreateTabs';
 import Tooltip from '../../reuse/Tooltip';
 import RequireRole from '../../auth/RequiredRole';
 import OperatorOnDuty from './OperatorOnDuty';
-import { BaseUrl, WsUrl } from '../../reuse/BaseUrl';
+import { BaseUrl, getWsUrl } from '../../reuse/BaseUrl';
 import axios from 'axios';
 
 
@@ -68,7 +68,7 @@ const DashBoard = ({homeComponent, setHomeComponent, content, setContent,  handl
     const startWebSocket = () => {
             if (wsRef.current) return; // already running
 
-            const socket = new WebSocket(WsUrl);
+            const socket = new WebSocket(getWsUrl());
             wsRef.current = socket;
 
             socket.onopen = () => {

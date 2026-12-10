@@ -33,7 +33,7 @@ public class SecurityConfig {
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .exceptionHandling(ex -> ex.authenticationEntryPoint((request, response, authException) -> response.sendError(401)))
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/users/login", "/health", "/", "/index.html", "/error", "/static/**", "/favicon.ico", "/manifest.json", "/logo192.png", "/logo512.png", "/asset-manifest.json", "/robots.txt", "/ws/weight", "/l/**").permitAll()
+                .requestMatchers("/users/login", "/health", "/", "/index.html", "/error", "/static/**", "/favicon.ico", "/manifest.json", "/logo192.png", "/logo512.png", "/asset-manifest.json", "/robots.txt", "/l/**").permitAll()
                 .anyRequest().authenticated()
             )
             .addFilterBefore(licenseFilter, org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter.class)
@@ -54,10 +54,10 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
-        config.setAllowedOriginPatterns(List.of("*"));
+        config.setAllowedOriginPatterns(List.of("http://localhost:*", "http://127.0.0.1:*", "http://192.168.*:*", "http://10.*:*", "http://172.*:*"));
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
-        config.setAllowedHeaders(List.of("*"));
-        config.setAllowCredentials(true);
+        config.setAllowedHeaders(List.of("Authorization", "Content-Type"));
+        config.setAllowCredentials(false);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", config);

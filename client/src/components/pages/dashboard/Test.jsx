@@ -4,7 +4,7 @@ import { FaDumpster, FaWeight } from 'react-icons/fa';
 import Btn from '../../reuse/Btn';
 import { FiPlay, FiStopCircle } from 'react-icons/fi';
 import useWebSocket from './ManageWS';
-import { BaseUrl, WsUrl } from '../../reuse/BaseUrl';
+import { BaseUrl, getWsUrl } from '../../reuse/BaseUrl';
 
 const weightColor = (w) => {
   if (!w) return "gray";
@@ -49,7 +49,7 @@ useEffect(() => {
 
   // 🔹 Pass DB values into WebSocket hook
   const { weights, stop = () => {} } = useWebSocket({
-    url: isRunning && scaleConfig ? WsUrl : null,
+    url: isRunning && scaleConfig ? getWsUrl() : null,
     configs: scaleConfig
   });
 
