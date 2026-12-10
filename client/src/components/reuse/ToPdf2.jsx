@@ -9,25 +9,17 @@ const ToPdf2 = ({ contentIdName }) => {
       .then((canvas) => {
         const ctx = canvas.getContext('2d', { willReadFrequently: true });
         const imgData = canvas.toDataURL('image/png');
-        const pdf = new jsPDF('p', 'pt', 'a4', true, false);
+        const paper = localStorage.getItem('weighwiz-paper-size') || 'a4';
+        const format = paper === '80mm' ? [226.77, Math.max(226.77, canvas.height * 226.77 / canvas.width)] : paper;
+        const pdf = new jsPDF('p', 'pt', format, true, false);
 
         const pdfWidth = pdf.internal.pageSize.width;
         const pdfHeight = pdf.internal.pageSize.height;
-        let position = 0;
-        const imgHeight = canvas.height * pdfWidth / canvas.width;
-        
-        // Add the first image
-        pdf.addImage(imgData, 'PNG', 0, position, pdfWidth, imgHeight);
-        
-        // Check if there's remaining content
-        if (imgHeight > pdfHeight) {
-          // Add more pages if needed
-          while (imgHeight - position >= pdfHeight) {
-            position += pdfHeight;
-            pdf.addPage();
-            pdf.addImage(imgData, 'PNG', 0, -position, pdfWidth, imgHeight);
-          }
-        }
+        // Fit the whole ticket on one page of the chosen paper size.
+        const scale = Math.min(pdfWidth / canvas.width, pdfHeight / canvas.height);
+        const imgWidth = canvas.width * scale;
+        const imgHeight = canvas.height * scale;
+        pdf.addImage(imgData, 'PNG', (pdfWidth - imgWidth) / 2, 0, imgWidth, imgHeight);
         
         // Resolve the Promise with the PDF data
         const pdfData = pdf.output('blob');

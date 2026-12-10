@@ -12,6 +12,7 @@ const Preview = ({
         setTicketField, setShowCap, isPending, setIsPending,  operator, setFirstOperator, multiScale}) => {
 
     const [showPrint, setShowPrint] = useState(false);
+    const [paperSize, setPaperSize] = useState(() => localStorage.getItem('weighwiz-paper-size') || 'a4');
     const [owner, setOwner] = useState("");
     const [printType, setPrintType] = useState("");
     const [logo, setLogo] = useState(null);
@@ -217,9 +218,17 @@ const Preview = ({
                 <FaPen/> Edit
             </button>}
          
-           { showPrint && <button className='btn-c' onClick={handlePrint}>
+           { showPrint && <>
+            <select value={paperSize} onChange={(e) => { setPaperSize(e.target.value); localStorage.setItem('weighwiz-paper-size', e.target.value); }}>
+                <option value='a4'>A4</option>
+                <option value='a5'>Half A4 (A5)</option>
+                <option value='a6'>Quarter A4 (A6)</option>
+                <option value='80mm'>80mm roll</option>
+            </select>
+            <button className='btn-c' onClick={handlePrint}>
                 <FaPrint/> Print
-            </button>}
+            </button>
+           </>}
 
             { (!isPending && showPrint) && <button className='btn-d' onClick={handleExit}>
                 <FaTimes/> Exit
