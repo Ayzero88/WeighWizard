@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain } = require("electron");
+const { app, BrowserWindow, ipcMain, screen } = require("electron");
 const { spawn, exec } = require("child_process");
 const path = require("path");
 const http = require("http");
@@ -38,8 +38,8 @@ if (!gotSingleInstanceLock) {
 const isPackaged = app.isPackaged;
 const isDev = !isPackaged;
 const iconPath = isPackaged
-  ? path.join(process.resourcesPath, "icons", "win", "icon.ico")
-  : path.join(__dirname, "build", "icons", "win", "icon.ico");
+  ? path.join(process.resourcesPath, "icon.ico")
+  : path.join(__dirname, "icon.ico");
 const dllPath = isPackaged
   ? path.join(process.resourcesPath, "jsc_dll")
   : path.join(__dirname, "jsc_dll");
@@ -49,7 +49,7 @@ const configPath = path.join(app.getPath("userData"), "weighwiz-config.json");
 const javaBinary = process.platform === "win32" ? "java.exe" : "java";
 const jarPath = isPackaged
   ? path.join(process.resourcesPath, "backend.jar")
-  : path.join(__dirname, "server-java", "weighwiz-backend", "target", "weighwiz-server.jar");
+  : path.join(__dirname, "server-java", "weighwiz-backend", "target", "weighwiz-backend-0.0.1-SNAPSHOT.jar");
 const javaPath = isPackaged
   ? path.join(process.resourcesPath, "jre", "bin", javaBinary)
   : path.join(__dirname, "jre", "bin", javaBinary);
@@ -183,9 +183,10 @@ const createWindow = () => {
 
   windowCreationInProgress = true;
 
+  const workArea = screen.getPrimaryDisplay().workAreaSize;
   mainWindow = new BrowserWindow({
-    width: 1950,
-    height: 1300,
+    width: Math.min(1950, workArea.width),
+    height: Math.min(1300, workArea.height),
     backgroundColor: "#ffffff",
     autoHideMenuBar: true,
     resizable: false,

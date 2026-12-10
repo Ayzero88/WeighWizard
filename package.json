@@ -19,40 +19,43 @@
     "electron": "^40.6.1",
     "electron-builder": "^24.13.3"
   },
- "build": {
-  "appId": "com.ayzeroxa.weighwiz",
-  "productName": "WeighWiz",
-  "files": [
-    "main.js",
-    "preload.js",
-    "assets/**/*"
-  ],
-  "extraResources": [
-  {
-    "from": "server-java/weighwiz-backend/target/weighwiz-server.jar",
-    "to": "backend.jar"
+  "build": {
+    "appId": "com.ayzeroxa.weighwiz",
+    "productName": "WeighWiz",
+    "files": [
+      "main.js",
+      "preload.js",
+      "assets/**/*"
+    ],
+    "extraResources": [
+      {
+        "from": "server-java/weighwiz-backend/target/weighwiz-backend-0.0.1-SNAPSHOT.jar",
+        "to": "backend.jar"
+      },
+      {
+        "from": "jre",
+        "to": "jre",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "jsc_dll/",
+        "to": "jsc_dll/",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "icon.ico",
+        "to": "icon.ico"
+      }
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "icon.ico"
+    }
   },
-  {
-    "from": "jre",
-    "to": "jre",
-    "filter": ["**/*"]
-  },
-  {
-      "from": "jsc_dll/",
-      "to": "jsc_dll/",
-      "filter": ["**/*"]
-    },
-
-     {
-    "from": "build/icons/",
-    "to": "icons/"
-  }
-],
-  "win": {
-    "target": "nsis",
-    "icon": "build/icons/win/icon.ico"
-  }
-},
   "bugs": {
     "url": "https://github.com"
   },
