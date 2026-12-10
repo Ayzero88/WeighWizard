@@ -330,7 +330,7 @@ button {
  display: flex;
  align-items: center;
  gap: 1rem;
- width: 20rem;
+ width: min(56rem, 92vw);
  height: 25rem;
  overflow-y: auto;
 }
@@ -1623,6 +1623,7 @@ select {
 .camera-empty{ color: #555; }
 .camera-error{ color: #b00020; }
 .camera-settings{
+  margin-top: 2rem;
   padding: 1rem;
   overflow-y: auto;
   width: min(56rem, 92vw);
