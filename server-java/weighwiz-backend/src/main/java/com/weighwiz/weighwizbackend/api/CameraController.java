@@ -69,9 +69,25 @@ public class CameraController {
         return s;
     }
 
-    private Map<String, Object> view(String slot) {
-        CameraConfig cfg = repo.findBySlot(slot).orElse(null);
+    private String normalizeGate(String gate) {
+        String g = gate == null ? "" : gate.trim().toUpperCase();
+        if (!g.matches("GATE_[1-4]")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown gate: " + gate);
+        }
+        return g;
+    }
+
+    private CameraConfig find(String gate, String slot) {
+        CameraConfig cfg = repo.findBySlot(gate + "_" + slot).orElse(null);
+        // Cameras saved before per-gate slots belong to Gate 1.
+        if (cfg == null && "GATE_1".equals(gate)) cfg = repo.findBySlot(slot).orElse(null);
+        return cfg;
+    }
+
+    private Map<String, Object> view(String gate, String slot) {
+        CameraConfig cfg = find(gate, slot);
         Map<String, Object> map = new HashMap<>();
+        map.put("gate", gate);
         map.put("slot", slot);
         map.put("type", cfg != null && cfg.getType() != null ? cfg.getType() : "IP");
         map.put("enabled", cfg != null && Boolean.TRUE.equals(cfg.getEnabled()));
@@ -82,16 +98,18 @@ public class CameraController {
     @GetMapping("/config")
     public Map<String, Object> getConfig() {
         List<Map<String, Object>> cameras = new ArrayList<>();
-        cameras.add(view("FRONT"));
-        cameras.add(view("BACK"));
+        for (int i = 1; i <= 4; i++) {
+            cameras.add(view("GATE_" + i, "FRONT"));
+            cameras.add(view("GATE_" + i, "BACK"));
+        }
         Map<String, Object> response = new HashMap<>();
         response.put("featureEnabled", licence.cameraEnabled());
         response.put("cameras", cameras);
         return response;
     }
 
-    @PutMapping("/config/{slot}")
-    public Map<String, Object> saveConfig(@PathVariable String slot, @RequestBody CameraRequest body) {
+    @PutMapping({"/config/{gate}/{slot}", "/config/{slot}"})
+    public Map<String, Object> saveConfig(@PathVariable(required = false) String gate, @PathVariable String slot, @RequestBody CameraRequest body) {
         if (!"superadmin".equals(currentRole())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                 "Only the superadmin can configure cameras");
@@ -101,18 +119,20 @@ public class CameraController {
                 "Camera is a paid feature and is not on this licence");
         }
 
+        String normalizedGate = normalizeGate(gate == null ? "GATE_1" : gate);
         String normalized = normalizeSlot(slot);
         String type = body.type == null ? "IP" : body.type.trim().toUpperCase();
         if (!type.equals("IP") && !type.equals("USB")) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Camera type must be IP or USB");
         }
 
-        CameraConfig cfg = repo.findBySlot(normalized).orElseGet(() -> {
-            CameraConfig created = new CameraConfig();
-            created.setId("FRONT".equals(normalized) ? 1L : 2L);
-            created.setSlot(normalized);
-            return created;
-        });
+        CameraConfig cfg = find(normalizedGate, normalized);
+        if (cfg == null) {
+            cfg = new CameraConfig();
+            int gateNo = Integer.parseInt(normalizedGate.substring(5));
+            cfg.setId((long) ((gateNo - 1) * 2 + ("FRONT".equals(normalized) ? 1 : 2)));
+        }
+        cfg.setSlot(normalizedGate + "_" + normalized);
 
         cfg.setType(type);
         cfg.setEnabled(Boolean.TRUE.equals(body.enabled));
@@ -129,20 +149,21 @@ public class CameraController {
         }
 
         repo.save(cfg);
-        return view(normalized);
+        return view(normalizedGate, normalized);
     }
 
     // Live MJPEG for an IP camera. The browser cannot play RTSP, so ffmpeg
     // converts the camera feed here and the Capture pop-out shows it as an image.
-    @GetMapping("/{slot}/stream")
-    public void stream(@PathVariable String slot, HttpServletResponse response) throws IOException {
+    @GetMapping({"/{gate}/{slot}/stream", "/{slot}/stream"})
+    public void stream(@PathVariable(required = false) String gate, @PathVariable String slot, HttpServletResponse response) throws IOException {
         if (!licence.cameraEnabled()) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                 "Camera is a paid feature and is not on this licence");
         }
 
+        String normalizedGate = normalizeGate(gate == null ? "GATE_1" : gate);
         String normalized = normalizeSlot(slot);
-        CameraConfig cfg = repo.findBySlot(normalized).orElse(null);
+        CameraConfig cfg = find(normalizedGate, normalized);
         if (cfg == null || !Boolean.TRUE.equals(cfg.getEnabled())
                 || !"IP".equals(cfg.getType())
                 || cfg.getStreamUrl() == null || cfg.getStreamUrl().isBlank()) {

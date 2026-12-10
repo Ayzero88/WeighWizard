@@ -30,7 +30,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         String token = null;
         if (header != null && header.startsWith("Bearer ")) {
             token = header.substring(7);
-        } else if (request.getRequestURI().matches("/camera/(FRONT|BACK|front|back)/stream") || "/ws/weight".equals(request.getRequestURI())) {
+        } else if (request.getRequestURI().matches("/camera/((GATE_[1-4]/)?(FRONT|BACK|front|back))/stream") || "/ws/weight".equals(request.getRequestURI())) {
             // The camera image and the weight WebSocket cannot
             // send an Authorization header, so these routes take ?token=.
             token = request.getParameter("token");

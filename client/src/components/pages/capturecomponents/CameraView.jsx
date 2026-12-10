@@ -21,7 +21,8 @@ const CameraPanel = ({ camera }) => {
         let cancelled = false;
         let reopenTimer = null;
         let muteTimer = null;
-        const deviceId = localStorage.getItem(`weighwiz-camera-${slot.toLowerCase()}-device`) || '';
+        const gate = camera.gate || 'GATE_1';
+        const deviceId = localStorage.getItem(`weighwiz-camera-${gate.toLowerCase()}-${slot.toLowerCase()}-device`) || (gate === 'GATE_1' ? localStorage.getItem(`weighwiz-camera-${slot.toLowerCase()}-device`) : '') || '';
 
         const stopStream = () => {
             if (stream) stream.getTracks().forEach((track) => track.stop());
@@ -93,7 +94,7 @@ const CameraPanel = ({ camera }) => {
                 camera.hasStreamUrl
                     ? <img
                         alt={`${label} weighbridge camera`}
-                        src={`${BaseUrl}/camera/${slot}/stream?token=${encodeURIComponent(token)}`}
+                        src={`${BaseUrl}/camera/${camera.gate || 'GATE_1'}/${slot}/stream?token=${encodeURIComponent(token)}`}
                         onError={() => setError('IP camera feed could not load. Check the camera address and ffmpeg on the server PC.')}
                       />
                     : <p className='camera-empty'>No IP camera address saved yet.</p>
@@ -108,6 +109,7 @@ const CameraPanel = ({ camera }) => {
 };
 
 const CameraView = ({ onClose }) => {
+    const gate = localStorage.getItem('activeGate') || 'GATE_1';
     const [config, setConfig] = useState(null);
     const [error, setError] = useState('');
 
@@ -126,7 +128,7 @@ const CameraView = ({ onClose }) => {
         <div className='camera-overlay' role='dialog' aria-label='Weighbridge camera view'>
             <div className='camera-window'>
                 <div className='camera-window-head'>
-                    <h3><FaVideo /> Weighbridge Camera</h3>
+                    <h3><FaVideo /> {gate.replace('_', ' ')} Camera</h3>
                     <button type='button' onClick={onClose} aria-label='Close camera view'><FaTimes /></button>
                 </div>
 
@@ -137,8 +139,8 @@ const CameraView = ({ onClose }) => {
                 )}
                 {config && config.featureEnabled && (
                     <div className='camera-grid'>
-                        {(config.cameras || []).map((camera) => (
-                            <CameraPanel key={camera.slot} camera={camera} />
+                        {(config.cameras || []).filter((camera) => (camera.gate || 'GATE_1') === gate).map((camera) => (
+                            <CameraPanel key={`${camera.gate}_${camera.slot}`} camera={camera} />
                         ))}
                     </div>
                 )}

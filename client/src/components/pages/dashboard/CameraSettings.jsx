@@ -7,11 +7,16 @@ import { BaseUrl } from '../../reuse/BaseUrl';
 // like the extra scales; this page only configures front and back cameras.
 const CameraSettings = ({ showAlert }) => {
     const [featureEnabled, setFeatureEnabled] = useState(false);
-    const [cameras, setCameras] = useState({
-        FRONT: { slot: 'FRONT', type: 'IP', enabled: false, hasStreamUrl: false, streamUrl: '', deviceId: '' },
-        BACK: { slot: 'BACK', type: 'IP', enabled: false, hasStreamUrl: false, streamUrl: '', deviceId: '' },
+    const gates = ['GATE_1', 'GATE_2', 'GATE_3', 'GATE_4'];
+    const keyOf = (gate, slot) => `${gate}_${slot}`;
+    const [cameras, setCameras] = useState(() => {
+        const initial = {};
+        gates.forEach((gate) => ['FRONT', 'BACK'].forEach((slot) => {
+            initial[keyOf(gate, slot)] = { gate, slot, type: 'IP', enabled: false, hasStreamUrl: false, streamUrl: '', deviceId: '' };
+        }));
+        return initial;
     });
-    const [usbDevices, setUsbDevices] = useState({ FRONT: [], BACK: [] });
+    const [usbDevices, setUsbDevices] = useState({});
     const [saving, setSaving] = useState('');
 
     useEffect(() => {
@@ -21,11 +26,15 @@ const CameraSettings = ({ showAlert }) => {
                 setCameras((prev) => {
                     const next = { ...prev };
                     (res.data.cameras || []).forEach((camera) => {
-                        next[camera.slot] = {
-                            ...next[camera.slot],
+                        const gate = camera.gate || 'GATE_1';
+                        const key = keyOf(gate, camera.slot);
+                        next[key] = {
+                            ...next[key],
                             ...camera,
+                            gate,
                             streamUrl: '',
-                            deviceId: localStorage.getItem(`weighwiz-camera-${camera.slot.toLowerCase()}-device`) || '',
+                            deviceId: localStorage.getItem(`weighwiz-camera-${gate.toLowerCase()}-${camera.slot.toLowerCase()}-device`)
+                                || (gate === 'GATE_1' ? localStorage.getItem(`weighwiz-camera-${camera.slot.toLowerCase()}-device`) : '') || '',
                         };
                     });
                     return next;
@@ -37,13 +46,13 @@ const CameraSettings = ({ showAlert }) => {
             });
     }, [showAlert]);
 
-    useEffect(() => { loadUsbDevices('FRONT'); loadUsbDevices('BACK'); }, []);
+    useEffect(() => { gates.forEach((gate) => ['FRONT', 'BACK'].forEach((slot) => loadUsbDevices(keyOf(gate, slot)))); }, []);
 
     const update = (slot, field, value) => {
         setCameras((prev) => ({ ...prev, [slot]: { ...prev[slot], [field]: value } }));
     };
 
-    const loadUsbDevices = async (slot) => {
+    const loadUsbDevices = async (key) => {
         try {
             // List first. Permission is already granted for this site, so
             // names show without opening the camera. Opening it here first
@@ -56,7 +65,7 @@ const CameraSettings = ({ showAlert }) => {
                 devices = await navigator.mediaDevices.enumerateDevices();
                 videoDevices = devices.filter((device) => device.kind === 'videoinput');
             }
-            setUsbDevices((prev) => ({ ...prev, [slot]: videoDevices }));
+            setUsbDevices((prev) => ({ ...prev, [key]: videoDevices }));
             if (!videoDevices.length) showAlert('No USB camera found on this PC.', 'error');
         } catch (err) {
             console.error(err);
@@ -64,27 +73,28 @@ const CameraSettings = ({ showAlert }) => {
         }
     };
 
-    const save = async (slot) => {
-        const camera = cameras[slot];
+    const save = async (key) => {
+        const camera = cameras[key];
+        const slot = camera.slot;
         if (!camera.enabled && (camera.deviceId || camera.streamUrl || camera.hasStreamUrl)) {
             showAlert('Tick Enabled first, or this camera will not show on Capture.', 'error');
             return;
         }
         try {
-            setSaving(slot);
-            const res = await axios.put(`${BaseUrl}/camera/config/${slot}`, {
+            setSaving(key);
+            const res = await axios.put(`${BaseUrl}/camera/config/${camera.gate}/${slot}`, {
                 type: camera.type,
                 enabled: camera.enabled,
                 streamUrl: camera.streamUrl,
             });
             if (camera.type === 'USB') {
-                localStorage.setItem(`weighwiz-camera-${slot.toLowerCase()}-device`, camera.deviceId || '');
+                localStorage.setItem(`weighwiz-camera-${camera.gate.toLowerCase()}-${slot.toLowerCase()}-device`, camera.deviceId || '');
             }
             setCameras((prev) => ({
                 ...prev,
-                [slot]: { ...prev[slot], ...res.data, streamUrl: '' },
+                [key]: { ...prev[key], ...res.data, streamUrl: '' },
             }));
-            showAlert(`${slot === 'FRONT' ? 'Front' : 'Back'} camera saved.`, 'success');
+            showAlert(`${camera.gate.replace('_', ' ')} ${slot === 'FRONT' ? 'Front' : 'Back'} camera saved.`, 'success');
         } catch (err) {
             console.error(err);
             showAlert(err.response?.data?.message || 'Camera could not be saved.', 'error');
@@ -104,18 +114,19 @@ const CameraSettings = ({ showAlert }) => {
                 </p>
             )}
 
-            {['FRONT', 'BACK'].map((slot) => {
-                const camera = cameras[slot];
+            {gates.map((gate) => ['FRONT', 'BACK'].map((slot) => {
+                const key = keyOf(gate, slot);
+                const camera = cameras[key];
                 return (
-                    <div className='camera-setting-card' key={slot}>
-                        <h4>{slot === 'FRONT' ? 'Front Camera' : 'Back Camera'}</h4>
+                    <div className='camera-setting-card' key={key}>
+                        <h4>{gate.replace('_', ' ')} {slot === 'FRONT' ? 'Front Camera' : 'Back Camera'}</h4>
 
                         <label>
                             <input
                                 type='checkbox'
                                 checked={camera.enabled}
                                 disabled={!featureEnabled}
-                                onChange={(e) => update(slot, 'enabled', e.target.checked)}
+                                onChange={(e) => update(key, 'enabled', e.target.checked)}
                             />
                             Enabled
                         </label>
@@ -125,7 +136,7 @@ const CameraSettings = ({ showAlert }) => {
                             <select
                                 value={camera.type}
                                 disabled={!featureEnabled}
-                                onChange={(e) => update(slot, 'type', e.target.value)}
+                                onChange={(e) => update(key, 'type', e.target.value)}
                             >
                                 <option value='IP'>Outdoor IP camera</option>
                                 <option value='USB'>USB camera</option>
@@ -140,14 +151,14 @@ const CameraSettings = ({ showAlert }) => {
                                     value={camera.streamUrl}
                                     disabled={!featureEnabled}
                                     placeholder={camera.hasStreamUrl ? 'Saved. Type a new address to replace it.' : 'rtsp://user:password@192.168.1.50:554/stream'}
-                                    onChange={(e) => update(slot, 'streamUrl', e.target.value)}
+                                    onChange={(e) => update(key, 'streamUrl', e.target.value)}
                                 />
                             </label>
                         )}
 
                         {camera.type === 'USB' && (
                             <>
-                                <button type='button' disabled={!featureEnabled} onClick={() => loadUsbDevices(slot)}>
+                                <button type='button' disabled={!featureEnabled} onClick={() => loadUsbDevices(key)}>
                                     Find USB cameras
                                 </button>
                                 <label>
@@ -155,10 +166,10 @@ const CameraSettings = ({ showAlert }) => {
                                     <select
                                         value={camera.deviceId}
                                         disabled={!featureEnabled}
-                                        onChange={(e) => update(slot, 'deviceId', e.target.value)}
+                                        onChange={(e) => update(key, 'deviceId', e.target.value)}
                                     >
                                         <option value=''>Default camera</option>
-                                        {usbDevices[slot].map((device, index) => (
+                                        {(usbDevices[key] || []).map((device, index) => (
                                             <option key={device.deviceId} value={device.deviceId}>
                                                 {device.label || `USB camera ${index + 1}`}
                                             </option>
@@ -170,14 +181,14 @@ const CameraSettings = ({ showAlert }) => {
 
                         <button
                             type='button'
-                            disabled={!featureEnabled || saving === slot}
-                            onClick={() => save(slot)}
+                            disabled={!featureEnabled || saving === key}
+                            onClick={() => save(key)}
                         >
-                            {saving === slot ? 'Saving...' : 'Save'}
+                            {saving === key ? 'Saving...' : 'Save'}
                         </button>
                     </div>
                 );
-            })}
+            }))}
         </div>
     );
 };
