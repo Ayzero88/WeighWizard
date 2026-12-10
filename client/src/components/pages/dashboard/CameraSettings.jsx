@@ -11,7 +11,7 @@ const CameraSettings = ({ showAlert }) => {
         FRONT: { slot: 'FRONT', type: 'IP', enabled: false, hasStreamUrl: false, streamUrl: '', deviceId: '' },
         BACK: { slot: 'BACK', type: 'IP', enabled: false, hasStreamUrl: false, streamUrl: '', deviceId: '' },
     });
-    const [usbDevices, setUsbDevices] = useState([]);
+    const [usbDevices, setUsbDevices] = useState({ FRONT: [], BACK: [] });
     const [saving, setSaving] = useState('');
 
     useEffect(() => {
@@ -37,11 +37,13 @@ const CameraSettings = ({ showAlert }) => {
             });
     }, [showAlert]);
 
+    useEffect(() => { loadUsbDevices('FRONT'); loadUsbDevices('BACK'); }, []);
+
     const update = (slot, field, value) => {
         setCameras((prev) => ({ ...prev, [slot]: { ...prev[slot], [field]: value } }));
     };
 
-    const loadUsbDevices = async () => {
+    const loadUsbDevices = async (slot) => {
         try {
             // List first. Permission is already granted for this site, so
             // names show without opening the camera. Opening it here first
@@ -54,7 +56,7 @@ const CameraSettings = ({ showAlert }) => {
                 devices = await navigator.mediaDevices.enumerateDevices();
                 videoDevices = devices.filter((device) => device.kind === 'videoinput');
             }
-            setUsbDevices(videoDevices);
+            setUsbDevices((prev) => ({ ...prev, [slot]: videoDevices }));
             if (!videoDevices.length) showAlert('No USB camera found on this PC.', 'error');
         } catch (err) {
             console.error(err);
@@ -64,6 +66,10 @@ const CameraSettings = ({ showAlert }) => {
 
     const save = async (slot) => {
         const camera = cameras[slot];
+        if (!camera.enabled && (camera.deviceId || camera.streamUrl || camera.hasStreamUrl)) {
+            showAlert('Tick Enabled first, or this camera will not show on Capture.', 'error');
+            return;
+        }
         try {
             setSaving(slot);
             const res = await axios.put(`${BaseUrl}/camera/config/${slot}`, {
@@ -141,7 +147,7 @@ const CameraSettings = ({ showAlert }) => {
 
                         {camera.type === 'USB' && (
                             <>
-                                <button type='button' disabled={!featureEnabled} onClick={loadUsbDevices}>
+                                <button type='button' disabled={!featureEnabled} onClick={() => loadUsbDevices(slot)}>
                                     Find USB cameras
                                 </button>
                                 <label>
@@ -152,7 +158,7 @@ const CameraSettings = ({ showAlert }) => {
                                         onChange={(e) => update(slot, 'deviceId', e.target.value)}
                                     >
                                         <option value=''>Default camera</option>
-                                        {usbDevices.map((device, index) => (
+                                        {usbDevices[slot].map((device, index) => (
                                             <option key={device.deviceId} value={device.deviceId}>
                                                 {device.label || `USB camera ${index + 1}`}
                                             </option>

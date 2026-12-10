@@ -153,6 +153,7 @@ const DashBoard = ({homeComponent, setHomeComponent, content, setContent,  handl
                 break;
 
             case 6:
+                handleFetchPrintType();
                 cont = {capture: true};
                 setContent(cont);
                 break;
