@@ -120,13 +120,19 @@ const ensurePostgres = async () => {
   }
 
   setSplashProgress(40, "Starting database...");
-  const started = await runPg("pg_ctl", [
-    "-D", pgData, "-o", `-p ${PG_PORT} -h 127.0.0.1`,
-    "-l", path.join(app.getPath("userData"), "postgres.log"), "-w", "start",
-  ]);
-  if (!started.ok && !/already running/i.test(started.out)) {
-    log("ERROR", "PostgreSQL failed to start:", started.out);
-    return false;
+  const pgReady = async () =>
+    (await runPg("pg_isready", ["-h", "127.0.0.1", "-p", String(PG_PORT)])).ok;
+  if (!(await pgReady())) {
+    const started = await runPg("pg_ctl", [
+      "-D", pgData, "-o", `-p ${PG_PORT} -h 127.0.0.1`,
+      "-l", path.join(app.getPath("userData"), "postgres.log"), "-w", "start",
+    ]);
+    // A server left running from an earlier launch holds postgres.log, so
+    // pg_ctl fails with Permission denied. That is fine if it answers.
+    if (!started.ok && !(await pgReady())) {
+      log("ERROR", "PostgreSQL failed to start:", started.out);
+      return false;
+    }
   }
 
   // Create the database if this is the first start; "already exists" is fine.
