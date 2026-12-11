@@ -86,11 +86,17 @@ const loadSecrets = () => {
   return fresh;
 };
 
+// Resolve on process exit, not pipe close: Postgres children inherit the
+// stdout pipe on Windows and can hold it open after initdb/pg_ctl exits.
 const runPg = (name, args, env = {}) =>
   new Promise((resolve) => {
-    execFile(exe(name), args, { env: { ...process.env, ...env } }, (err, stdout, stderr) => {
-      resolve({ ok: !err, out: `${stdout || ""}${stderr || ""}`.trim() });
-    });
+    const child = spawn(exe(name), args, { env: { ...process.env, ...env } });
+    let out = "";
+    const timer = setTimeout(() => { try { child.kill(); } catch {} }, 120000);
+    child.stdout.on("data", (d) => { out += d; });
+    child.stderr.on("data", (d) => { out += d; });
+    child.on("error", (err) => { clearTimeout(timer); resolve({ ok: false, out: err.message }); });
+    child.on("exit", (code) => { clearTimeout(timer); resolve({ ok: code === 0, out: out.trim() }); });
   });
 
 const ensurePostgres = async () => {
