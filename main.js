@@ -13,6 +13,14 @@ const { execFile } = require("child_process");
 let mainWindow = null;
 let setupWindow = null;
 let splashWindow = null;
+const setSplashProgress = (pct, text) => {
+  if (!splashWindow || splashWindow.isDestroyed()) return;
+  splashWindow.webContents.executeJavaScript(
+    `document.getElementById('bar').style.width='${pct}%';` +
+    `document.getElementById('status').textContent=${JSON.stringify(text)};`
+  ).catch(() => {});
+};
+
 let backendProcess = null;
 let logStream = null;
 let isBackendStarting = false;
@@ -94,6 +102,7 @@ const ensurePostgres = async () => {
 
   if (!fs.existsSync(path.join(pgData, "PG_VERSION"))) {
     log("INFO", "First run: creating the WeighWiz database cluster");
+    setSplashProgress(20, "First start: creating your database...");
     const pwFile = path.join(app.getPath("userData"), ".pgpw");
     fs.writeFileSync(pwFile, secrets.dbPassword, { mode: 0o600 });
     const init = await runPg("initdb", [
@@ -104,6 +113,7 @@ const ensurePostgres = async () => {
     if (!init.ok) { log("ERROR", "initdb failed:", init.out); return false; }
   }
 
+  setSplashProgress(40, "Starting database...");
   const started = await runPg("pg_ctl", [
     "-D", pgData, "-o", `-p ${PG_PORT} -h 127.0.0.1`,
     "-l", path.join(app.getPath("userData"), "postgres.log"), "-w", "start",
@@ -117,6 +127,7 @@ const ensurePostgres = async () => {
   await runPg("createdb", ["-h", "127.0.0.1", "-p", String(PG_PORT), "-U", "weighwiz", "weighwiz"],
     { PGPASSWORD: secrets.dbPassword });
   log("INFO", `Bundled PostgreSQL ready on port ${PG_PORT}`);
+  setSplashProgress(55, "Database ready. Starting WeighWiz...");
   return true;
 };
 
@@ -479,12 +490,14 @@ const startServer = async () => {
   if (!startBackend()) return; // startBackend already showed the reason
 
   log("INFO", `Waiting for backend ${healthUrl()} ...`);
+  setSplashProgress(70, "Almost there...");
   const ready = await waitForServer(READY_TIMEOUT_MS, () => backendProcess === null);
 
   if (ready) {
     backendReady = true;
     isBackendStarting = false;
     log("INFO", "Backend ready");
+    setSplashProgress(100, "Ready");
     createWindow();
   } else if (backendProcess) {
     log("ERROR", "Backend readiness timeout");
@@ -495,6 +508,7 @@ const startServer = async () => {
 // ---------- Client mode: another PC runs the backend ----------
 const startClient = async () => {
   log("INFO", `Client mode: connecting to ${backendUrl}`);
+  setSplashProgress(40, "Connecting to the server...");
   const reachable = await waitForServer(CLIENT_TIMEOUT_MS);
 
   if (!reachable) {

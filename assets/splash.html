@@ -39,6 +39,22 @@
       0% { transform: rotate(0deg); }
       100% { transform: rotate(360deg); }
     }
+    .bar-wrap {
+      margin-top: 24px;
+      width: 260px;
+      height: 8px;
+      background: #eee;
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    .bar {
+      height: 100%;
+      width: 5%;
+      background: #50350c;
+      border-radius: 4px;
+      transition: width 0.6s ease;
+    }
+    #status { margin-top: 12px; font-size: 14px; color: #555; }
     .footer {
       position: absolute;
       bottom: 15px;
@@ -54,9 +70,9 @@
   style="width: 120px; height: auto; max-height: 120px;"
 />
   <h1>WeighWiz</h1>
-  <div class="spinner"></div>
+  <div class="bar-wrap"><div class="bar" id="bar"></div></div>
   <hr/>
-  <p>WeighWiz is starting...</p>
+  <p id="status">WeighWiz is starting...</p>
   <div>Version 1.0.0</div>
   <div class="footer">Powered by Ayzeroxa Technologies</div>
 </body>
