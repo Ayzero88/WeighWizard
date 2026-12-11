@@ -15,14 +15,14 @@ import java.util.List;
 
 @Service
 public class DatabaseBackUpService {
-    @Value("${weighwiz.pg-dump-path:C:\\Program Files\\PostgreSQL\\17\\bin\\pg_dump.exe}")
+    @Value("${weighwiz.pg-dump-path:C:/Program Files/PostgreSQL/17/bin/pg_dump.exe}")
     private String pgDumpPath;
 
-    @Value("${weighwiz.pg-restore-path:C:\\Program Files\\PostgreSQL\\17\\bin\\pg_restore.exe}")
+    @Value("${weighwiz.pg-restore-path:C:/Program Files/PostgreSQL/17/bin/pg_restore.exe}")
     private String pgRestorePath;
 
     private String getDbPort() {
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile(":(\d+)/").matcher(dbUrl);
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile(":(\\d+)/").matcher(dbUrl);
         return m.find() ? m.group(1) : "5432";
     }
 
