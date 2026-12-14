@@ -7,11 +7,12 @@ import { BaseUrl } from '../../reuse/BaseUrl';
 // like the extra scales; this page only configures front and back cameras.
 const CameraSettings = ({ showAlert }) => {
     const [featureEnabled, setFeatureEnabled] = useState(false);
-    const gates = ['GATE_1', 'GATE_2', 'GATE_3', 'GATE_4'];
+    const [gates, setGates] = useState(['GATE_1']);
+    const allGates = ['GATE_1', 'GATE_2', 'GATE_3', 'GATE_4'];
     const keyOf = (gate, slot) => `${gate}_${slot}`;
     const [cameras, setCameras] = useState(() => {
         const initial = {};
-        gates.forEach((gate) => ['FRONT', 'BACK'].forEach((slot) => {
+        allGates.forEach((gate) => ['FRONT', 'BACK'].forEach((slot) => {
             initial[keyOf(gate, slot)] = { gate, slot, type: 'IP', enabled: false, hasStreamUrl: false, streamUrl: '', deviceId: '' };
         }));
         return initial;
@@ -23,6 +24,7 @@ const CameraSettings = ({ showAlert }) => {
         axios.get(`${BaseUrl}/camera/config`)
             .then((res) => {
                 setFeatureEnabled(!!res.data.featureEnabled);
+                if (res.data.licensedScales?.length) setGates(res.data.licensedScales);
                 setCameras((prev) => {
                     const next = { ...prev };
                     (res.data.cameras || []).forEach((camera) => {
@@ -46,7 +48,7 @@ const CameraSettings = ({ showAlert }) => {
             });
     }, [showAlert]);
 
-    useEffect(() => { gates.forEach((gate) => ['FRONT', 'BACK'].forEach((slot) => loadUsbDevices(keyOf(gate, slot)))); }, []);
+    useEffect(() => { allGates.forEach((gate) => ['FRONT', 'BACK'].forEach((slot) => loadUsbDevices(keyOf(gate, slot)))); }, []);
 
     const update = (slot, field, value) => {
         setCameras((prev) => ({ ...prev, [slot]: { ...prev[slot], [field]: value } }));
@@ -106,6 +108,7 @@ const CameraSettings = ({ showAlert }) => {
     return (
         <div className='camera-settings'>
             <h3><FaVideo /> Camera Settings</h3>
+            <p className='camera-sub'>Front and back cameras for the {gates.length} scale{gates.length > 1 ? 's' : ''} on this licence.</p>
 
             {!featureEnabled && (
                 <p className='camera-locked'>

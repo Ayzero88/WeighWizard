@@ -6,7 +6,10 @@ export const RULES = {
   deleteTicket: ["superadmin"],
   exportTickets: ["superadmin", "admin"],
   exportDeleted: ["superadmin"],
-  backup: ["superadmin", "admin"],
+  backup: ["superadmin", "admin", "operator"],
+  restoreBackup: ["superadmin", "admin"],
+  viewLogins: ["superadmin", "admin"],
+  cameraSettings: ["superadmin", "admin"],
   manageUsers: ["superadmin", "admin"],
 };
 

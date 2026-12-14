@@ -7,6 +7,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -188,6 +189,26 @@ public class UserController {
         String token = jwtService.generateToken(user);
         logAudit("LOGIN", user.getUsername(), user.getUsername());
         return ResponseEntity.ok(Map.of("token", token, "user", user));
+    }
+
+    // Successful logins for Service Center. Filter by exact date (yyyy-MM-dd),
+    // month (yyyy-MM) or year (yyyy). Existing LOGIN audit rows are the source.
+    @GetMapping("/logins")
+    @PreAuthorize("hasAnyAuthority('superadmin', 'admin')")
+    public List<Map<String, Object>> getLogins(
+            @RequestParam(required = false) String date,
+            @RequestParam(required = false) String month,
+            @RequestParam(required = false) String year) {
+        return auditRepo.findAll().stream()
+            .filter(a -> "LOGIN".equals(a.getAction()) && a.getTimestamp() != null)
+            .filter(a -> date == null || date.isBlank() || a.getTimestamp().toLocalDate().toString().equals(date.trim()))
+            .filter(a -> month == null || month.isBlank() || a.getTimestamp().toLocalDate().toString().startsWith(month.trim()))
+            .filter(a -> year == null || year.isBlank() || String.valueOf(a.getTimestamp().getYear()).equals(year.trim()))
+            .sorted((a, b) -> b.getTimestamp().compareTo(a.getTimestamp()))
+            .limit(1000)
+            .map(a -> Map.<String, Object>of("username", a.getPerformedBy() == null ? "" : a.getPerformedBy(),
+                    "timestamp", a.getTimestamp().toString()))
+            .toList();
     }
 
     @GetMapping("/audit-logs")

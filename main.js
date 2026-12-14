@@ -27,12 +27,13 @@ let isBackendStarting = false;
 let backendReady = false;
 let windowCreationInProgress = false;
 let startupRunning = false;
+let isRestarting = false;
 let config = null;
 
 // ---------- Constants ----------
 const BACKEND_PORT = 8080; // port the backend listens on in server mode
 const READY_RETRY_MS = 1000;
-const READY_TIMEOUT_MS = 90000; // server mode: time allowed for the backend to boot
+const READY_TIMEOUT_MS = 180000; // first offline start creates DB + boots backend; give it time // server mode: time allowed for the backend to boot
 const CLIENT_TIMEOUT_MS = 15000; // client mode: time allowed to reach the server
 const DEFAULT_CONFIG = { mode: "client", serverHost: "", serverPort: 8080 };
 const HOST_REGEX = /^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$/;
@@ -276,8 +277,8 @@ const showStartupError = (message) => {
   const html = `<body style="font-family:sans-serif;padding:2rem;background:#fff;color:#c00;"><h2>Startup Error</h2><p>${message}</p></body>`;
   const url = `data:text/html;charset=utf-8,${encodeURIComponent(html)}`;
 
-  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.loadURL(url);
-  else if (splashWindow && !splashWindow.isDestroyed()) splashWindow.loadURL(url);
+  if (mainWindow && !mainWindow.isDestroyed()) { mainWindow.show(); mainWindow.loadURL(url); }
+  else { createSplash(); splashWindow?.show(); splashWindow?.loadURL(url); }
 };
 
 const createWindow = () => {
@@ -494,8 +495,13 @@ const startServer = async () => {
     return;
   }
 
-  if (!(await ensurePostgres())) {
-    showStartupError("Database failed to start. Check weighwiz.log");
+  let pgOk = false;
+  for (let attempt = 1; attempt <= 3 && !pgOk; attempt++) {
+    pgOk = await ensurePostgres();
+    if (!pgOk) { log("WARN", `Postgres start attempt ${attempt} failed; retrying`); await new Promise(r => setTimeout(r, 3000)); }
+  }
+  if (!pgOk) {
+    showSetup("Database failed to start after retries. Check weighwiz.log, then press Retry.");
     return;
   }
   await killStalePort();
@@ -562,12 +568,16 @@ const beginStartup = async () => {
 };
 
 const restartApp = () => {
+  // Restart in-process. app.relaunch()+exit raced the single-instance lock:
+  // the new copy saw the old lock, popped a window and quit; second try worked.
+  isRestarting = true;
   createSplash(); // open before closing the others, so the app never has zero windows
   if (setupWindow && !setupWindow.isDestroyed()) setupWindow.close();
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.close();
   stopBackend();
+  backendReady = false;
   windowCreationInProgress = false;
-  beginStartup();
+  setTimeout(() => { isRestarting = false; beginStartup(); }, 800);
 };
 
 // ---------- Messages from the setup window ----------
@@ -575,11 +585,7 @@ const isFromSetupWindow = (event) =>
   !!setupWindow && !setupWindow.isDestroyed() && event.sender === setupWindow.webContents;
 
 // Save done: start the app again from scratch so it takes the normal, proven start path
-const relaunchApp = () => {
-  stopBackend();
-  app.relaunch();
-  app.exit(0);
-};
+const relaunchApp = () => restartApp();
 
 ipcMain.handle("config:get", (event) => {
   if (!isFromSetupWindow(event)) return DEFAULT_CONFIG;
@@ -628,6 +634,7 @@ process.on("uncaughtException", (error) => {
 });
 
 app.on("window-all-closed", () => {
+  if (isRestarting || startupRunning) return; // mid-restart/startup: never quit
   log("WARN", "All windows closed; quitting the app");
   stopBackend();
   stopPostgres();

@@ -221,6 +221,7 @@ const Preview = ({
            { showPrint && <>
             <select value={paperSize} onChange={(e) => { setPaperSize(e.target.value); localStorage.setItem('weighwiz-paper-size', e.target.value); }}>
                 <option value='a4'>A4</option>
+                <option value='letter'>Letter</option>
                 <option value='a5'>Half A4 (A5)</option>
                 <option value='a6'>Quarter A4 (A6)</option>
                 <option value='80mm'>80mm roll</option>

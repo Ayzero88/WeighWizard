@@ -38,3 +38,16 @@ Before building the installer on the packaging PC:
    weighwiz-backend-0.0.1-SNAPSHOT.jar.
 3. Make sure the jre folder is in the WeighWiz root.
 4. Run npm run dist. Ship only dist\WeighWiz Setup 1.0.0.exe.
+
+## Client serial agent (branch PC scale)
+Server PC: install as Server, licence there, fixed IP, firewall port 8080.
+Branch/gate PC: install as Client pointing at server IP. Plug that gate's
+serial scale into the branch PC, log in, open **Local Scale**, pick the gate
+and baud rate, Connect COM port and choose the port. Weight is pushed to the
+server per gate (authenticated, licence-gated). While the agent sends, the
+server reader for that gate stays silent. Server serial/TCP scales unchanged;
+serial-to-Ethernet converters still work as TCP.
+
+## Backup
+Automatic backup daily 5:00 PM, 30-day retention. Operators may create a
+manual backup only; restore/list remain admin/superadmin.

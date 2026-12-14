@@ -104,15 +104,16 @@ public class CameraController {
         }
         Map<String, Object> response = new HashMap<>();
         response.put("featureEnabled", licence.cameraEnabled());
+        response.put("licensedScales", licence.licenceScales());
         response.put("cameras", cameras);
         return response;
     }
 
     @PutMapping({"/config/{gate}/{slot}", "/config/{slot}"})
     public Map<String, Object> saveConfig(@PathVariable(required = false) String gate, @PathVariable String slot, @RequestBody CameraRequest body) {
-        if (!"superadmin".equals(currentRole())) {
+        if (!"superadmin".equals(currentRole()) && !"admin".equals(currentRole())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                "Only the superadmin can configure cameras");
+                "Only an admin can configure cameras");
         }
         if (!licence.cameraEnabled()) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
@@ -120,6 +121,10 @@ public class CameraController {
         }
 
         String normalizedGate = normalizeGate(gate == null ? "GATE_1" : gate);
+        if (!licence.licenceScales().contains(normalizedGate)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                "That scale is not on this licence");
+        }
         String normalized = normalizeSlot(slot);
         String type = body.type == null ? "IP" : body.type.trim().toUpperCase();
         if (!type.equals("IP") && !type.equals("USB")) {
@@ -162,6 +167,9 @@ public class CameraController {
         }
 
         String normalizedGate = normalizeGate(gate == null ? "GATE_1" : gate);
+        if (!licence.licenceScales().contains(normalizedGate)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "That scale is not on this licence");
+        }
         String normalized = normalizeSlot(slot);
         CameraConfig cfg = find(normalizedGate, normalized);
         if (cfg == null || !Boolean.TRUE.equals(cfg.getEnabled())

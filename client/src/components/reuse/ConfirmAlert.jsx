@@ -31,10 +31,9 @@ const ConfirmAlert = ({
           <FaCircle color={alertType} /> {message}
         </h3>
 
-        <div className="alert-actions" style={{ display: 'flex', justifyContent: 'space-between', gap: '10px' }}>
-            <Btn btnName={cancelText} handleClick={onCancel} p="0.5rem" fs="0.8rem" col="#fff" bgc="#E53E3E"  wt="100%" bd = "none" bdr = "5px"/>
-            <Btn btnName={confirmText} handleClick={onConfirm} p="0.5rem" fs="0.8rem"  col="#fff" bgc="#059669" wt="100%" bd = "none" bdr = "5px"/>
-
+        <div className="alert-actions">
+            <Btn btnName={cancelText} handleClick={onCancel} p="0.6rem" fs="0.9rem" col="#fff" bgc="#E53E3E" wt="100%" bd="none" bdr="5px"/>
+            <Btn btnName={confirmText} handleClick={onConfirm} p="0.6rem" fs="0.9rem" col="#fff" bgc="#059669" wt="100%" bd="none" bdr="5px"/>
         </div>
       </div>
     </div>

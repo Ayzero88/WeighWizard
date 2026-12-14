@@ -5,6 +5,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 
 import com.weighwiz.weighwizbackend.InternalUtil.Ls;
 
@@ -233,13 +235,37 @@ public List<String> getFullBackupFiles() {
 }
 
 
- @Scheduled(cron = "${backup.schedule.cron:0 0 2 * * SUN}")
-    public void scheduledWeeklyBackup() {
+ // Startup catch-up: if the PC was off at 5pm, back up on next opening
+ // when the newest backup is over a day old (or none exists yet).
+ @EventListener(ApplicationReadyEvent.class)
+    public void startupBackupCatchUp() {
+        new Thread(() -> {
+            try {
+                File fullDir = new File(backupFolder + File.separator + "full");
+                File[] files = fullDir.listFiles((dir, name) ->
+                        name.startsWith("full_backup_") && name.endsWith(".dump"));
+                long newest = 0;
+                if (files != null) {
+                    for (File f : files) newest = Math.max(newest, f.lastModified());
+                }
+                long dayMs = 24L * 60 * 60 * 1000;
+                if (System.currentTimeMillis() - newest > dayMs) {
+                    String result = backupFullDatabase();
+                    logger.info("Startup catch-up backup completed: {}", result);
+                }
+            } catch (Exception e) {
+                logger.error("Startup catch-up backup FAILED", e);
+            }
+        }, "backup-catch-up").start();
+    }
+
+ @Scheduled(cron = "${backup.schedule.cron:0 0 17 * * *}")
+    public void scheduledDailyBackup() {
         try {
             String result = backupFullDatabase();
-            logger.info("Scheduled weekly backup completed: {}", result);
+            logger.info("Scheduled daily 5pm backup completed: {}", result);
         } catch (Exception e) {
-            logger.error("Scheduled weekly backup FAILED", e);
+            logger.error("Scheduled daily 5pm backup FAILED", e);
         }
     }
 }

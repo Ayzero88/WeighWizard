@@ -152,12 +152,19 @@ public class ScaleReaderInstance {
 
                     lastDataTime = System.currentTimeMillis();
 
+                    if (isOverrange(line)) {
+                        if (!AgentRegistry.isActive(scaleId)) broadcaster.broadcastWeight(scaleId, "Overload");
+                    } else if (AgentRegistry.isActive(scaleId)) {
+                        // Client serial agent owns this gate right now; server reader must not fight it.
+                        continue;
+                    } else {
                     Double weight = parseWeight(line);
 
                     if (weight != null) {
                         broadcaster.broadcastWeight(scaleId, weight.toString());
                     } else {
                         broadcaster.broadcastError(scaleId, "Invalid data from scale");
+                    }
                     }
                 } else if (!timedOut && conn instanceof TcpConnection) {
                     // Ethernet: a null line without a timeout means the other end closed the connection
@@ -195,8 +202,16 @@ public class ScaleReaderInstance {
         }
     }
 
+    public static boolean isOverrange(String raw) {
+        if (raw == null) return false;
+        String u = raw.trim().toUpperCase();
+        if (u.contains("^^^") || u.contains("OVER") || u.contains("OVR") || u.contains("O.R") || u.matches(".*\\bOL\\b.*") || u.startsWith("OL") || u.contains("-----")) return true;
+        // SMA status O = overload, U = underload
+        return u.length() >= 3 && (u.charAt(0) == 'O' || u.charAt(0) == 'U') && Character.isDigit(u.charAt(1)) && "GTN".indexOf(u.charAt(2)) >= 0;
+    }
+
     private Double parseWeight(String raw) {
-        if (raw == null || raw.isBlank()) return null;
+        if (raw == null || raw.isBlank() || isOverrange(raw)) return null;
 
         // An SMA reply is parsed as SMA only: its range digit must never be read as the weight
         if (looksLikeSma(raw)) return parseSmaWeight(raw);

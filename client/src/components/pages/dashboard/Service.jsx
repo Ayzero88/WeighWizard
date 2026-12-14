@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { FaFilter, FaTimes, FaSearch, FaDatabase} from 'react-icons/fa';
+import { FaFilter, FaTimes, FaSearch, FaDatabase, FaSignInAlt} from 'react-icons/fa';
 import TTable from '../../reuse/TTable';
 import { FaFileExport } from 'react-icons/fa';
 import { FaBrush } from 'react-icons/fa';
@@ -11,6 +11,7 @@ import DateRanger from '../../reuse/DateRanger';
 import ToPdf2 from '../../reuse/ToPdf2';
 import axios from 'axios';
 import Backup from './Backup';
+import LoginHistory from './LoginHistory';
 import Spinner from '../../reuse/Spinner';
 import Tooltip from '../../reuse/Tooltip';
 import { FiUser } from 'react-icons/fi';
@@ -29,7 +30,8 @@ const Service = ({showAlert, showConfirmAlert, user, multiScale}) => {
        printPreview: false,
        editForm: false,
        showBackup: false,
-       showCreateUser: false
+       showCreateUser: false,
+       showLogins: false
     });
     const [showAdvance, setShowAdvance] =  useState(false);
     const [capturedParams, setCapturedParams] =  useState({});
@@ -39,6 +41,7 @@ const Service = ({showAlert, showConfirmAlert, user, multiScale}) => {
     const [isLoading3, setIsLoading3] = useState(false);
     const [isLoading4, setIsLoading4] = useState(false);
     const [isLoading5, setIsLoading5] = useState(false);
+    const [paperSize, setPaperSize] = useState(() => localStorage.getItem('weighwiz-paper-size') || 'a4');
 
     // What this user may do (the rules live in auth/roles.js)
     const canEdit = hasRole(user, RULES.editTicket);
@@ -283,7 +286,8 @@ const Service = ({showAlert, showConfirmAlert, user, multiScale}) => {
             )
        
        }
-       {!showDetails.showBackup && !showDetails.showCreateUser &&
+       {showDetails.showLogins && (<RequireRole allowedRoles={RULES.viewLogins} showAlert={showAlert} setComp={setDetails} comp='table'><LoginHistory setDetails={setDetails} showAlert={showAlert} /></RequireRole>)}
+       {!showDetails.showBackup && !showDetails.showCreateUser && !showDetails.showLogins &&
        <div  className='service'>
             {(showAdvance && showDetails.table) && <h4>  <FaFilter/> Filter by Dates [ Start, End ]</h4>}
         <div className='search'>
@@ -297,9 +301,11 @@ const Service = ({showAlert, showConfirmAlert, user, multiScale}) => {
                     {(showDetails.table && hasRole(user, RULES.exportTickets)) && <Tooltip position='top' text='Export Transactions'><FaFileExport color="green" size={17} onClick={confirmExport} cursor='pointer'/></Tooltip>}
                     {(showDetails.table && hasRole(user, RULES.exportDeleted)) && <Tooltip position='top' text='Export Del Transactions'><FaFileExport color="#E53E3E" size={17} onClick={confirmExportDel} cursor='pointer'/></Tooltip>}
                     {(showDetails.printPreview) && <Tooltip position='left' text='Back'><FaArrowLeft color="black" size={17} onClick={handleExit} cursor='pointer'/></Tooltip>}
+                    {(showDetails.printPreview) && <select aria-label='Paper size' value={paperSize} onChange={(e) => { setPaperSize(e.target.value); localStorage.setItem('weighwiz-paper-size', e.target.value); }}><option value='a4'>A4</option><option value='letter'>Letter</option><option value='a5'>Half A4 (A5)</option><option value='a6'>Quarter A4 (A6)</option><option value='80mm'>80mm roll</option></select>}
                     {(showDetails.printPreview) && <Tooltip position='right' text='Print Transaction'><FaPrint color="black" size={17} onClick={handlePrint} cursor='pointer'/></Tooltip>}
                     {(showDetails.table && hasRole(user, RULES.backup)) && <Tooltip position='top' text='Backup Database'><FaDatabase color='blue' size={17} onClick={handleShowBackUp} cursor='pointer'/></Tooltip>}
                     {(showDetails.table && hasRole(user, RULES.manageUsers)) && <Tooltip position='top' text='Manage Users'><FiUser color='teal' size={17} onClick={handleShowCreateUser} cursor='pointer'/></Tooltip>}
+                    {(showDetails.table && hasRole(user, RULES.viewLogins)) && <Tooltip position='top' text='User Logins'><FaSignInAlt color='darkblue' size={17} onClick={() => setDetails({showLogins: true})} cursor='pointer'/></Tooltip>}
                     
                 </div>
         </div>

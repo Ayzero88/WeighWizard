@@ -12,6 +12,10 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import com.weighwiz.weighwizbackend.db.ScaleParamService;
 import com.weighwiz.weighwizbackend.db.ScaleParamRepository;
 import com.weighwiz.weighwizbackend.scale.ScaleReaderManager;
+import com.weighwiz.weighwizbackend.scale.AgentRegistry;
+import com.weighwiz.weighwizbackend.scale.ScaleReaderInstance;
+import com.weighwiz.weighwizbackend.websocket.WeightWebSocketBroadcaster;
+import com.weighwiz.weighwizbackend.InternalUtil.Ls;
 
 import org.slf4j.LoggerFactory;
 import org.slf4j.Logger;
@@ -22,11 +26,40 @@ public class ScaleParamController {
 
     private final ScaleParamRepository repo;
     private final ScaleReaderManager readerManager;
+    private final WeightWebSocketBroadcaster broadcaster;
+    private final Ls licence;
     private static final Logger logger = LoggerFactory.getLogger(ScaleParamController.class);
 
-    public ScaleParamController(ScaleParamRepository repo, ScaleReaderManager readerManager) {
+    public ScaleParamController(ScaleParamRepository repo, ScaleReaderManager readerManager,
+                                WeightWebSocketBroadcaster broadcaster, Ls licence) {
         this.repo = repo;
         this.readerManager = readerManager;
+        this.broadcaster = broadcaster;
+        this.licence = licence;
+    }
+
+    // Client serial agent: a branch PC reads its own COM scale and pushes the
+    // weight here. Authenticated (JWT) + licence-gated per gate. While the
+    // agent is active the server reader for that gate stays silent.
+    @PostMapping("/agent")
+    @PreAuthorize("hasAnyAuthority('superadmin', 'admin', 'operator')")
+    public Map<String, Object> agentWeight(@RequestBody Map<String, Object> body) {
+        String scaleId = String.valueOf(body.getOrDefault("scaleId", "GATE_1")).trim().toUpperCase();
+        if (!scaleId.matches("GATE_[1-4]") || !licence.licenceScales().contains(scaleId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Scale not on this licence: " + scaleId);
+        }
+        String raw = body.get("raw") == null ? "" : String.valueOf(body.get("raw"));
+        Object v = body.get("value");
+        AgentRegistry.mark(scaleId);
+        if (ScaleReaderInstance.isOverrange(raw) || "Overload".equalsIgnoreCase(String.valueOf(v))) {
+            broadcaster.broadcastWeight(scaleId, "Overload");
+            return Map.of("status", "overload", "scaleId", scaleId);
+        }
+        double weight;
+        try { weight = Double.parseDouble(String.valueOf(v)); }
+        catch (Exception e) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid weight"); }
+        broadcaster.broadcastWeight(scaleId, Double.toString(weight));
+        return Map.of("status", "ok", "scaleId", scaleId, "value", weight);
     }
 
     // Get all scale params (both gates, enabled or not — the config screen needs to see

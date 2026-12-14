@@ -108,8 +108,10 @@ const Backup = ({ setDetails, showAlert, showConfirmAlert, user }) => {
   return (
     <div className="backup-wrap">
         <div className="backup-exit"> <FaArrowLeft color="#b08d57" onClick={()=> setDetails({showBackup: false, table: true})}/></div>
-      <h2><FaDatabase size={20} color="blue"/> Database Backup & Restore</h2>
+      <h2><FaDatabase size={20} color="blue"/> Database Backup{['superadmin','admin'].includes(user?.role) ? ' & Restore' : ''}</h2>
+      <p>Automatic backup runs every day at 5:00 PM. {user?.role === 'operator' ? 'Operators can create a manual backup only.' : ''}</p>
         <button disabled={isLoading} onClick={confirmFullBackup}>{isLoading ? <BtnSpinner /> : "Backup"}</button>
+      {['superadmin','admin'].includes(user?.role) && <>
       {fullBackups.length > 0 && <h3>Full Database Backups</h3>}
       <div className="backup-search">
         <input type='month' placeholder='Find Backup' name='search' value={search} onChange={(e)=>setSearch(e.target.value)}/>
@@ -131,6 +133,7 @@ const Backup = ({ setDetails, showAlert, showConfirmAlert, user }) => {
         </li>
     ))}
     </ul>
+      </>}
 
       {status && <p> <FiWifi color="#b08d57"/> <strong>Status:</strong> {status}</p>}
     </div>

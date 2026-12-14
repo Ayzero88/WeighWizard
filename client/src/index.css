@@ -1673,3 +1673,35 @@ select {
 @media(max-width: 700px){
   .camera-grid{ grid-template-columns: 1fr; }
 }
+
+/* Alert Cancel/OK exactly equal */
+.alert-actions{display:flex;gap:10px;width:100%}
+.alert-actions>*{flex:1 1 0;min-width:0}
+.alert-actions button{width:100%;height:100%}
+/* Camera settings - polished cards */
+.camera-settings{background:linear-gradient(180deg,#fff,#f7f3ec);border-radius:14px;box-shadow:0 8px 28px rgba(0,0,0,.10)}
+.camera-settings h3{color:#1d3557;margin:.2rem 0}
+.camera-sub{color:#666;margin:.2rem 0 1rem}
+.camera-setting-card{background:#fff;border:1px solid #e7ddcb;border-radius:12px;box-shadow:0 3px 12px rgba(0,0,0,.06)}
+.camera-setting-card h4{margin:0;color:#8a6d3b}
+.camera-setting-card label{font-weight:600;color:#333;font-size:.92rem}
+.camera-setting-card input,.camera-setting-card select{border:1px solid #cfc4ae;border-radius:8px;padding:.6rem .7rem;background:#fffdf8;outline:none}
+.camera-setting-card input:focus,.camera-setting-card select:focus{border-color:#b08d57;box-shadow:0 0 0 3px rgba(176,141,87,.18)}
+.camera-setting-card button{background:#b08d57;border-radius:8px;font-weight:700;align-self:stretch}
+.camera-setting-card button:hover:not(:disabled){background:#96754a}
+@media(min-width:760px){.camera-settings{display:grid;grid-template-columns:1fr 1fr;gap:1rem}.camera-settings h3,.camera-sub,.camera-locked{grid-column:1/-1}.camera-setting-card{margin-bottom:0}}
+/* Login history + serial agent */
+.login-history,.serial-agent{width:min(58rem,94vw);margin:1.5rem auto;padding:1.4rem;background:#fff;border:1px solid #e7ddcb;border-radius:14px;box-shadow:0 8px 28px rgba(0,0,0,.10);box-sizing:border-box}
+.login-history h2,.serial-agent h3{color:#1d3557}
+.login-sub,.serial-agent p{color:#555}
+.login-search,.serial-agent-fields{display:flex;flex-wrap:wrap;gap:.8rem;align-items:end;margin:1rem 0}
+.login-search label,.serial-agent-fields label{display:flex;flex-direction:column;gap:.3rem;font-weight:600;color:#333}
+.login-search input,.serial-agent-fields select{padding:.55rem .65rem;border:1px solid #cfc4ae;border-radius:8px;background:#fffdf8}
+.login-search button,.serial-agent-fields button,.login-back{padding:.6rem 1rem;border:none;border-radius:8px;background:#b08d57;color:#fff;font-weight:700;cursor:pointer}
+.login-search button.ghost{background:#eee;color:#333}
+.serial-agent-fields button.danger{background:#c0392b}
+.login-table{width:100%;border-collapse:collapse}
+.login-table th{background:#1d3557;color:#fff;text-align:left;padding:.65rem}
+.login-table td{padding:.6rem .65rem;border-bottom:1px solid #eee}
+.login-table tbody tr:nth-child(even){background:#faf6ee}
+.login-empty{color:#777}

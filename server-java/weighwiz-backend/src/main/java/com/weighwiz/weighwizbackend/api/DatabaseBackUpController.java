@@ -19,7 +19,7 @@ public class DatabaseBackUpController {
 
 
 @PostMapping("/full-backup")
-@PreAuthorize("hasAnyAuthority('superadmin', 'admin')")
+@PreAuthorize("hasAnyAuthority('superadmin', 'admin', 'operator')")
 public String backupFullDatabase() throws IOException, InterruptedException {
     return backupService.backupFullDatabase();
 }

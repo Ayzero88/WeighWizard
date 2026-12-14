@@ -71,7 +71,12 @@ const Capturing = ({handleInputChange, showStart, setShowStart, clearCapParams, 
   };
 
 
-  const doStraightCapture = (value, isManual) => {
+  const refuseOverrange = (value, isManual) => {
+    if (!isManual && value === 'Overload') { showAlert('Overrange. Capture refused. Remove the excess load first.', 'error'); return true; }
+    return false;
+  };
+ const doStraightCapture = (value, isManual) => {
+  if (refuseOverrange(value, isManual)) return;
   if (!isToggle.straight) {
     showAlert("Weigh Operation was not set.", "error");
     return;
@@ -112,6 +117,7 @@ const Capturing = ({handleInputChange, showStart, setShowStart, clearCapParams, 
   const handleStraightCapture = () => doStraightCapture(weight, false);
 
   const doStandardCapture = (value, isManual) => {
+    if (refuseOverrange(value, isManual)) return;
     if (!isToggle.standard) { showAlert("Weigh Operation was not set.", "error"); return; }
     if (value === null || isNaN(value)) { showAlert("No valid weight to capture.", "error"); return; }
 
@@ -139,6 +145,7 @@ const Capturing = ({handleInputChange, showStart, setShowStart, clearCapParams, 
   const handleStandardCapture = () => doStandardCapture(weight, false);
 
  const doTare = (value, isManual) => {
+  if (refuseOverrange(value, isManual)) return;
   if (value === null || isNaN(value)) { showAlert("No valid weight to capture.", "error"); return; }
   if (!capturedParams.istCap && !capturedParams.tareCap) setShowTare(false);
 
@@ -199,7 +206,7 @@ const Capturing = ({handleInputChange, showStart, setShowStart, clearCapParams, 
                   )}
                         <div className='reading-box'>
                             <h3 ref={readingRef} style={{color: weight === "Overload" ? "orange" : weight !== null && !isNaN(weight) ? weight < 0 ? "red" : "green" : "gray"}}>
-                            {weight === "Overload" ? "Overload" : weight !== null && !isNaN(weight) ? formatWeight(weight, decimalSet) : "Not Connected"}
+                            {weight === "Overload" ? "Overrange" : weight !== null && !isNaN(weight) ? formatWeight(weight, decimalSet) : "Not Connected"}
                             </h3>
 
                             {weight !== null && !isNaN(weight) && 
@@ -220,7 +227,7 @@ const Capturing = ({handleInputChange, showStart, setShowStart, clearCapParams, 
                         {manualAllowed && (
                         <div className='manual-entry'>
                             <input type='number' placeholder="Manual weight" value={manualValue} onChange={(e) => setManualValue(e.target.value)} />
-                            <button type="button" onClick={handleManualCapture}>Manual Capture</button>
+                            <button type="button" onClick={handleManualCapture} aria-label="Manual Capture" title="Manual Capture"><FaCamera /></button>
                             {isToggle.straight && <button type="button" onClick={handleManualTare}>Manual Tare</button>}
                         </div>
                         )}
