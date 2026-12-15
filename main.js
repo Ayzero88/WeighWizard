@@ -569,6 +569,20 @@ const startClient = async () => {
 };
 
 // ---------- Startup and restart ----------
+// Server PC: start WeighWiz automatically when Windows user signs in, so
+// clients can connect without anyone opening the app first. This is login
+// start, not pre-sign-in service start. Client PCs do not auto-start.
+const applyAutoStart = () => {
+  if (!isPackaged || process.platform !== "win32") return;
+  try {
+    const openAtLogin = config?.mode === "server";
+    app.setLoginItemSettings({ openAtLogin, path: process.execPath });
+    log("INFO", `Windows auto-start on login ${openAtLogin ? "enabled" : "disabled"} for mode=${config?.mode || "unknown"}`);
+  } catch (error) {
+    log("ERROR", "Could not set Windows auto-start on login:", error.message);
+  }
+};
+
 const beginStartup = async () => {
   if (startupRunning) return;
   startupRunning = true;
@@ -580,6 +594,8 @@ const beginStartup = async () => {
       showSetup(); // first run: ask which mode and which server
       return;
     }
+
+    applyAutoStart();
 
     backendUrl =
       config.mode === "server"
