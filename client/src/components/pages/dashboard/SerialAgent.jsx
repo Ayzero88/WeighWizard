@@ -26,6 +26,9 @@ const SerialAgent = ({ showAlert, enabledScales }) => {
   const gates = enabledScales?.length ? enabledScales : ['GATE_1'];
   const [gate, setGate] = useState(() => localStorage.getItem('weighwiz-agent-gate') || gates[0]);
   const [baud, setBaud] = useState(() => Number(localStorage.getItem('weighwiz-agent-baud')) || 9600);
+  const [dataBits, setDataBits] = useState(() => Number(localStorage.getItem('weighwiz-agent-databits')) || 8);
+  const [stopBits, setStopBits] = useState(() => Number(localStorage.getItem('weighwiz-agent-stopbits')) || 1);
+  const [parity, setParity] = useState(() => localStorage.getItem('weighwiz-agent-parity') || 'none');
   const [connType, setConnType] = useState(() => localStorage.getItem('weighwiz-agent-type') || 'serial');
   const [btMode, setBtMode] = useState(() => localStorage.getItem('weighwiz-agent-bt') || 'com');
   const [host, setHost] = useState(() => localStorage.getItem('weighwiz-agent-host') || '');
@@ -71,6 +74,9 @@ const SerialAgent = ({ showAlert, enabledScales }) => {
   const savePrefs = () => {
     localStorage.setItem('weighwiz-agent-gate', gateRef.current);
     localStorage.setItem('weighwiz-agent-baud', String(baud));
+    localStorage.setItem('weighwiz-agent-databits', String(dataBits));
+    localStorage.setItem('weighwiz-agent-stopbits', String(stopBits));
+    localStorage.setItem('weighwiz-agent-parity', parity);
     localStorage.setItem('weighwiz-agent-type', connType);
     localStorage.setItem('weighwiz-agent-bt', btMode);
     localStorage.setItem('weighwiz-agent-host', host.trim());
@@ -84,7 +90,7 @@ const SerialAgent = ({ showAlert, enabledScales }) => {
   const startSerial = async (label) => {
     if (!serialSupported) { showAlert('Web Serial is not available here. Open WeighWiz in the desktop app on the branch PC.', 'error'); return; }
     const port = await navigator.serial.requestPort();
-    await port.open({ baudRate: Number(baud) || 9600 });
+    await port.open({ baudRate: Number(baud) || 9600, dataBits: Number(dataBits) || 8, stopBits: Number(stopBits) || 1, parity });
     portRef.current = port;
     connected(label);
     const decoder = new TextDecoder();
@@ -189,11 +195,32 @@ const SerialAgent = ({ showAlert, enabledScales }) => {
           </label>
         )}
         {showBaud && (
-          <label>Baud rate
-            <select value={baud} disabled={running} onChange={(e) => setBaud(Number(e.target.value))}>
-              {[1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200].map((b) => <option key={b} value={b}>{b}</option>)}
-            </select>
-          </label>
+          <>
+            <label>Baud rate
+              <select value={baud} disabled={running} onChange={(e) => setBaud(Number(e.target.value))}>
+                {[1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200].map((b) => <option key={b} value={b}>{b}</option>)}
+              </select>
+            </label>
+            <label>Data bits
+              <select value={dataBits} disabled={running} onChange={(e) => setDataBits(Number(e.target.value))}>
+                <option value={7}>7</option>
+                <option value={8}>8</option>
+              </select>
+            </label>
+            <label>Stop bits
+              <select value={stopBits} disabled={running} onChange={(e) => setStopBits(Number(e.target.value))}>
+                <option value={1}>1</option>
+                <option value={2}>2</option>
+              </select>
+            </label>
+            <label>Parity
+              <select value={parity} disabled={running} onChange={(e) => setParity(e.target.value)}>
+                <option value='none'>None</option>
+                <option value='even'>Even</option>
+                <option value='odd'>Odd</option>
+              </select>
+            </label>
+          </>
         )}
         {connType === 'ethernet' && (
           <>
