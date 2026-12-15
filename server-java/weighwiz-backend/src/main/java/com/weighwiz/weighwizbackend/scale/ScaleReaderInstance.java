@@ -58,19 +58,19 @@ public class ScaleReaderInstance {
                         String msg = "BLUETOOTH".equalsIgnoreCase(config.getConnectionType())
                                 ? "Bluetooth scale not reachable. Check it is on, paired and in range. Retrying..."
                                 : "Scale not connected. Retrying...";
-                        broadcaster.broadcastError(scaleId, msg);
+                        broadcastErrorUnlessAgent( msg);
                         if (connection instanceof SerialConnection) broadcastAvailablePorts();
                         closeConnection();
                         Thread.sleep(3000);
                         continue;
                     }
 
-                    broadcaster.broadcastStatus(scaleId, "Scale connected " + connection.describe());
+                    broadcastStatusUnlessAgent( "Scale connected " + connection.describe());
 
                     readLoop(); // exits if the cable is removed or the network drops
 
                 } catch (Exception e) {
-                    broadcaster.broadcastError(scaleId, "Connection error: " + e.getMessage());
+                    broadcastErrorUnlessAgent( "Connection error: " + e.getMessage());
                 }
 
                 closeConnection();
@@ -87,10 +87,18 @@ public class ScaleReaderInstance {
         return new SerialConnection(cfg);
     }
 
+    // While a Local Scale agent feeds this gate, server-reader errors/status
+    // must not overwrite the agent weight on Capture / Dump Site.
+    private void broadcastErrorUnlessAgent(String msg) {
+        if (!AgentRegistry.isActive(scaleId)) broadcaster.broadcastError(scaleId, msg);
+    }
+    private void broadcastStatusUnlessAgent(String msg) {
+        if (!AgentRegistry.isActive(scaleId)) broadcaster.broadcastStatus(scaleId, msg);
+    }
     private void broadcastAvailablePorts() {
         SerialPort[] ports = SerialPort.getCommPorts();
         if (ports.length == 0) {
-            broadcaster.broadcastStatus(scaleId, "No serial ports detected");
+            broadcastStatusUnlessAgent( "No serial ports detected");
             return;
         }
 
@@ -98,7 +106,7 @@ public class ScaleReaderInstance {
         for (SerialPort sp : ports) {
             sb.append(" - ").append(sp.getSystemPortName());
         }
-        broadcaster.broadcastStatus(scaleId, sb.toString());
+        broadcastStatusUnlessAgent( sb.toString());
     }
 
     private void readLoop() {
@@ -106,7 +114,7 @@ public class ScaleReaderInstance {
         long lastRequestTime = 0;
 
         if (!Ls.HW_READY) {
-            broadcaster.broadcastWeight(scaleId, "HE");
+            if (!AgentRegistry.isActive(scaleId)) broadcaster.broadcastWeight(scaleId, "HE");
             return;
         }
 
@@ -131,7 +139,7 @@ public class ScaleReaderInstance {
                         out.write(SMA_WEIGHT_REQUEST);
                         out.flush();
                     } catch (Exception e) {
-                        broadcaster.broadcastError(scaleId, "Connection lost. Reconnecting...");
+                        broadcastErrorUnlessAgent( "Connection lost. Reconnecting...");
                         return;
                     }
                     lastRequestTime = System.currentTimeMillis();
@@ -163,20 +171,20 @@ public class ScaleReaderInstance {
                     if (weight != null) {
                         broadcaster.broadcastWeight(scaleId, weight.toString());
                     } else {
-                        broadcaster.broadcastError(scaleId, "Invalid data from scale");
+                        broadcastErrorUnlessAgent( "Invalid data from scale");
                     }
                     }
                 } else if (!timedOut && conn instanceof TcpConnection) {
                     // Ethernet: a null line without a timeout means the other end closed the connection
-                    broadcaster.broadcastError(scaleId, "Connection closed by the indicator. Reconnecting...");
+                    broadcastErrorUnlessAgent( "Connection closed by the indicator. Reconnecting...");
                     return;
                 } else if (System.currentTimeMillis() - lastDataTime > 5000) {
-                    broadcaster.broadcastError(scaleId, "Scale connection lost. Reconnecting...");
+                    broadcastErrorUnlessAgent( "Scale connection lost. Reconnecting...");
                     return;
                 }
             }
         } catch (Exception e) {
-            broadcaster.broadcastError(scaleId, "Scale disconnected. Reconnecting...");
+            broadcastErrorUnlessAgent( "Scale disconnected. Reconnecting...");
         }
     }
 
@@ -196,7 +204,7 @@ public class ScaleReaderInstance {
 
     public void stop() {
         if (running.compareAndSet(true, false)) {
-            broadcaster.broadcastStatus(scaleId, "Scale disconnected");
+            broadcastStatusUnlessAgent( "Scale disconnected");
             System.out.println("Stopping scale reader [" + scaleId + "]...");
             closeConnection();
         }

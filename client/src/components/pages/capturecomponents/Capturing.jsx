@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { FaCamera, FaPlay, FaStop, FaWeight } from 'react-icons/fa'
 
 
@@ -24,6 +24,8 @@ const Capturing = ({handleInputChange, showStart, setShowStart, clearCapParams, 
   const decimalSet = decimalSets?.[gate] ?? decimalSetProp;
 
   // Manual entry: only when switched on for this scale (Weigh Configuration) and only for superadmin/admin
+  // Live weight (incl. Local Scale agent broadcast) fills on open, no Start needed.
+  useEffect(() => { startWebSocket(); }, []);
   const manualAllowed = !!scaleSettings?.[gate]?.manualEntry && ['superadmin', 'admin'].includes(user?.role);
 
  

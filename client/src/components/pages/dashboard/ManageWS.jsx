@@ -81,17 +81,18 @@ const useWebSocket = ({ url, configs, capacity, resolution }) => {
           const data = JSON.parse(event.data);
           const scaleId = data.scaleId || "GATE_1"; // fallback for untagged messages
 
-          if (data.type === "error") {
-            setGateWeight(scaleId, `Error: ${data.message}`);
-            return;
-          }
-
-          if (data.type === "status") {
-            setGateWeight(scaleId, data.message);
+          if (data.type === "error" || data.type === "status") {
+            // Server-reader status must not blank a live Local Scale agent weight.
+            setWeights((prev) => {
+              const cur = prev[scaleId];
+              if (cur && !Number.isNaN(Number(cur))) return prev;
+              return { ...prev, [scaleId]: data.type === "error" ? `Error: ${data.message}` : data.message };
+            });
             return;
           }
 
           if (data.type === "weight") {
+            if (data.value === "Overload") { setGateWeight(scaleId, "Overload"); return; }
             const value = Number(data.value);
 
             if (Number.isNaN(value)) {

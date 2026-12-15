@@ -12,6 +12,7 @@ import Capture from './Capture';
 import PrintType from './PrintType';
 import CameraSettings from './CameraSettings';
 import SerialAgent from './SerialAgent';
+import localScaleAgent from './localScaleAgent';
 import Service from './Service';
 import CreateTabs from './CreateTabs';
 import Tooltip from '../../reuse/Tooltip';
@@ -38,6 +39,7 @@ const DashBoard = ({homeComponent, setHomeComponent, content, setContent,  handl
     const [showStop, setShowStop] = useState(false);
     const [showTare, setShowTare] = useState(false);
     const wsRef = useRef(null); // WebSocket instance
+    const wsStopRef = useRef(false);
     const tareRef = useRef(null);
     const readingRef = useRef(null);
 
@@ -68,6 +70,7 @@ const DashBoard = ({homeComponent, setHomeComponent, content, setContent,  handl
 
         // ---------- WebSocket ----------
     const startWebSocket = () => {
+            wsStopRef.current = false;
             if (wsRef.current) return; // already running
 
             const socket = new WebSocket(getWsUrl());
@@ -82,8 +85,9 @@ const DashBoard = ({homeComponent, setHomeComponent, content, setContent,  handl
                     const data = JSON.parse(event.data);
                     const scaleId = data.scaleId || "GATE_1";
 
+                    if (data.type !== "weight") return; // status/error must not blank live agent weight
                     let next = "";
-                    if (data.type === "weight" && data.value === "Overload") {
+                    if (data.value === "Overload") {
                         next = "Overload";
                     } else if (data.type === "weight") {
                         const numericWeight = parseFloat(data.value);
@@ -110,8 +114,8 @@ const DashBoard = ({homeComponent, setHomeComponent, content, setContent,  handl
 
             socket.onclose = () => {
                 console.log("WebSocket Disconnected");
-                resetWeights("Not connected");
                 wsRef.current = null;
+                if (!wsStopRef.current) setTimeout(startWebSocket, 2000);
             };
 
             socket.onerror = () => {
@@ -120,6 +124,7 @@ const DashBoard = ({homeComponent, setHomeComponent, content, setContent,  handl
     };
 
     const stopWebSocket = () => {
+        wsStopRef.current = true;
         if (wsRef.current) {
             wsRef.current.close();
             wsRef.current = null;
@@ -243,6 +248,13 @@ const DashBoard = ({homeComponent, setHomeComponent, content, setContent,  handl
       handleFetchPrintType();
       return () => stopWebSocket();
     }, []);
+
+    // Local Scale agent lives outside pages; restore it after reload once
+    // the enabled-scale list is known (Ethernet / granted COM auto-connect).
+    useEffect(() => {
+      localScaleAgent.setAlert(showAlert);
+      localScaleAgent.autoReconnect(visibleScales);
+    }, [visibleScales.join(',')]);
 
 
   return (

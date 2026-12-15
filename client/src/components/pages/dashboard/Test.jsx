@@ -21,7 +21,7 @@ const weightColor = (w) => {
 
 
 const Test = ({ enabledScales: enabledScalesProp }) => {
-  const [isRunning, setIsRunning] = useState(false);
+  const [isRunning, setIsRunning] = useState(true); // live on open; Start/Stop still work
   const [scaleConfig, setScaleConfig] = useState(null);
   // Only the licence/user-enabled scales passed from DashBoard (same list as
   // Local Scale and Capture), never every scale configured in the database.
@@ -41,13 +41,13 @@ useEffect(() => {
 
   // 🔹 Pass DB values into WebSocket hook
   const { weights, stop = () => {} } = useWebSocket({
-    url: isRunning && scaleConfig ? getWsUrl() : null,
-    configs: scaleConfig
+    url: isRunning ? getWsUrl() : null, // never gate live weight on print-type fetch
+    configs: scaleConfig || {}
   });
 
 
   const handleStart = () => {
-    if (!scaleConfig) return console.warn("Scale config not ready yet");
+    
     setIsRunning(true);
   };
 

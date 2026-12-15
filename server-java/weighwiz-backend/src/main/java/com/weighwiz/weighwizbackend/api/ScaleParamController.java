@@ -45,7 +45,11 @@ public class ScaleParamController {
     @PreAuthorize("hasAnyAuthority('superadmin', 'admin', 'operator')")
     public Map<String, Object> agentWeight(@RequestBody Map<String, Object> body) {
         String scaleId = String.valueOf(body.getOrDefault("scaleId", "GATE_1")).trim().toUpperCase();
-        if (!scaleId.matches("GATE_[1-4]") || !licence.licenceScales().contains(scaleId)) {
+        // Licence scales are applied to the DB enabled flags, and Dump Site /
+        // Capture show DB-enabled scales; accept either so a DB-enabled
+        // Scale 3 on trial is not refused while the page offers it.
+        boolean dbEnabled = repo.findByScaleId(scaleId).map(c -> Boolean.TRUE.equals(c.getEnabled())).orElse(false);
+        if (!scaleId.matches("GATE_[1-4]") || !(licence.licenceScales().contains(scaleId) || dbEnabled)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Scale not on this licence: " + scaleId);
         }
         String raw = body.get("raw") == null ? "" : String.valueOf(body.get("raw"));
