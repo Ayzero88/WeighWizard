@@ -309,7 +309,7 @@ const DashBoard = ({homeComponent, setHomeComponent, content, setContent,  handl
 
             {content.test && 
                 <RequireRole allowedRoles={RULES.testConnection} showAlert={showAlert} setComp={setContent} comp='home'>
-                    <Test/>
+                    <Test enabledScales={visibleScales}/>
                 </RequireRole>
             }
 

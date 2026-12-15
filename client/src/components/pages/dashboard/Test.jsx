@@ -20,10 +20,12 @@ const weightColor = (w) => {
 };
 
 
-const Test = () => {
+const Test = ({ enabledScales: enabledScalesProp }) => {
   const [isRunning, setIsRunning] = useState(false);
   const [scaleConfig, setScaleConfig] = useState(null);
-  const [enabledScales, setEnabledScales] = useState(['GATE_1']);
+  // Only the licence/user-enabled scales passed from DashBoard (same list as
+  // Local Scale and Capture), never every scale configured in the database.
+  const enabledScales = enabledScalesProp?.length ? enabledScalesProp : ['GATE_1'];
 
   // Fetch the enabled scales, then each one's capacity & resolution ONCE
 useEffect(() => {
@@ -32,20 +34,10 @@ useEffect(() => {
           const d = res.data;
           return { capacity: d.capacity, resolution: d.resolution };
     };
-    axios.get(`${BaseUrl}/scale`)
-      .then(async res => {
-        const configs = res.data;
-        const enabled = (Array.isArray(configs) ? configs : [])
-          .filter(c => c.enabled)
-          .map(c => c.scaleId)
-          .sort();
-        const ids = enabled.length ? enabled : ['GATE_1'];
-        setEnabledScales(ids);
-        const entries = await Promise.all(ids.map(async id => [id, await load(id)]));
-        setScaleConfig(Object.fromEntries(entries));
-      })
+    Promise.all(enabledScales.map(async id => [id, await load(id)]))
+      .then(entries => setScaleConfig(Object.fromEntries(entries)))
       .catch(err => console.error(err));
-}, []);
+}, [enabledScales.join(',')]);
 
   // 🔹 Pass DB values into WebSocket hook
   const { weights, stop = () => {} } = useWebSocket({
@@ -64,7 +56,6 @@ useEffect(() => {
     setIsRunning(false);
   };
 
-  const multiScale = enabledScales.length > 1;
 
   return (
     <div className='test-wrap'>
@@ -75,7 +66,7 @@ useEffect(() => {
       <div className='dump-site' style={{ display: 'flex', gap: '2rem' }}>
         {enabledScales.map(id => (
           <div key={id}>
-            <h3 style={{color: "white", marginBottom: "1rem"}}>Scale {multiScale ? id.replace('GATE_', '') : ''}</h3>
+            <h3 style={{color: "white", marginBottom: "1rem"}}>Scale {id.replace('GATE_', '')}</h3>
             <h2 style={{ color: weightColor(weights[id]) }}>
               <FaWeight /> {weights[id] || "--"}
             </h2>
