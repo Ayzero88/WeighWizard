@@ -2,6 +2,7 @@ const { app, BrowserWindow, ipcMain, screen, session } = require("electron");
 const { spawn, exec } = require("child_process");
 const path = require("path");
 const http = require("http");
+const net = require("net");
 const fs = require("fs");
 const crypto = require("crypto");
 const { execFile } = require("child_process");
@@ -317,14 +318,15 @@ const createWindow = () => {
     show: false,
     icon: iconPath,
     webPreferences: {
+      preload: path.join(__dirname, "preload.js"),
       nodeIntegration: false,
       contextIsolation: true,
     },
   });
 
   // Allow Web Serial (Local Scale) and auto-pick the first COM port offered.
-  session.defaultSession.setPermissionCheckHandler((_wc, permission) => permission === "serial");
-  session.defaultSession.setDevicePermissionHandler((details) => details.deviceType === "serial");
+  session.defaultSession.setPermissionCheckHandler((_wc, permission) => permission === "serial" || permission === "bluetooth");
+  session.defaultSession.setDevicePermissionHandler((details) => details.deviceType === "serial" || details.deviceType === "bluetooth");
   mainWindow.webContents.session.on("select-serial-port", (event, portList, _wc, callback) => {
     event.preventDefault();
     callback(portList && portList.length ? portList[0].portId : "");
@@ -605,6 +607,47 @@ const isFromSetupWindow = (event) =>
 
 // Save done: start the app again from scratch so it takes the normal, proven start path
 const relaunchApp = () => restartApp();
+
+
+// ---------- Ethernet scale TCP bridge (branch PC Local Scale) ----------
+let scaleSocket = null;
+let scalePollTimer = null;
+const closeScaleSocket = () => {
+  if (scalePollTimer) { clearInterval(scalePollTimer); scalePollTimer = null; }
+  if (scaleSocket) { try { scaleSocket.destroy(); } catch {} scaleSocket = null; }
+};
+ipcMain.handle("scale-tcp:connect", (event, { host, port } = {}) => new Promise((resolve) => {
+  const cleanHost = String(host || "").trim();
+  const cleanPort = Number(port);
+  if (!HOST_REGEX.test(cleanHost) || !Number.isInteger(cleanPort) || cleanPort < 1 || cleanPort > 65535) {
+    resolve({ ok: false, error: "Enter a valid scale IP address and port." }); return;
+  }
+  closeScaleSocket();
+  const sender = event.sender;
+  const socket = net.createConnection({ host: cleanHost, port: cleanPort });
+  scaleSocket = socket;
+  socket.setEncoding("utf8");
+  socket.setTimeout(10000);
+  let settled = false;
+  socket.once("connect", () => {
+    settled = true;
+    socket.setTimeout(0);
+    // Ethernet indicators (SMA) only answer when asked; streaming converters ignore this.
+    scalePollTimer = setInterval(() => { try { socket.write("\nW\r"); } catch {} }, 1000);
+    resolve({ ok: true });
+  });
+  socket.on("data", (text) => { if (!sender.isDestroyed()) sender.send("scale-tcp:data", text); });
+  socket.on("timeout", () => { socket.destroy(new Error("Connection timed out")); });
+  socket.on("error", (err) => {
+    if (!settled) { settled = true; resolve({ ok: false, error: err.message }); }
+    else if (!sender.isDestroyed()) sender.send("scale-tcp:error", err.message);
+  });
+  socket.on("close", () => {
+    if (scaleSocket === socket) closeScaleSocket();
+    if (!sender.isDestroyed()) sender.send("scale-tcp:close");
+  });
+}));
+ipcMain.handle("scale-tcp:disconnect", () => { closeScaleSocket(); return { ok: true }; });
 
 ipcMain.handle("config:get", (event) => {
   if (!isFromSetupWindow(event)) return DEFAULT_CONFIG;

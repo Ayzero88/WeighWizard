@@ -12,6 +12,7 @@ const ScaleConfig = ({showAlert, visibleScales}) => {
 
   // One entry per scale shown: Scale 1 always, plus every other enabled scale
   const [scales, setScales] = useState([]);
+  const [activeGate, setActiveGate] = useState('GATE_1');
 
   const handleInputChange = (scaleId) => (e) => {
     const { name, value } = e.target;
@@ -74,9 +75,20 @@ const ScaleConfig = ({showAlert, visibleScales}) => {
   // With only one scale, titles drop the number (same as before)
   const multiScale = shownScales.length > 1;
 
+  const activeScale = shownScales.find(s => s.scaleId === activeGate) || shownScales[0];
+  const shown = activeScale ? [activeScale] : [];
   return (
     <div className='db-wrap scale-configuration'>
-      {shownScales.map((scale) => {
+      {multiScale && (
+        <div className='gate-tabs' style={{ display: 'flex', gap: '1rem', marginBottom: '1rem' }}>
+          {shownScales.map(s => (
+            <button key={s.scaleId} type='button' className={activeScale?.scaleId === s.scaleId ? 'scale-nav-btn active' : 'scale-nav-btn'} onClick={() => setActiveGate(s.scaleId)}>
+              Scale {s.scaleId.replace('GATE_', '')}
+            </button>
+          ))}
+        </div>
+      )}
+      {shown.map((scale) => {
         const label = multiScale ? scale.scaleId.replace('GATE_', '') : '';
         return (
           <div className='gate-1' key={scale.scaleId}>

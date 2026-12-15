@@ -92,7 +92,7 @@ const UpdateScaleConfig = ({showAlert, showConfirmAlert}) => {
             {multiScale && (
                 <div className='gate-tabs' style={{ display: 'flex', gap: '1rem', marginBottom: '1rem' }}>
                     {scales.map(s => (
-                        <button key={s.scaleId} type="button" onClick={() => setActiveGate(s.scaleId)} disabled={activeGate === s.scaleId}>
+                        <button key={s.scaleId} type="button" className={activeGate === s.scaleId ? 'scale-nav-btn active' : 'scale-nav-btn'} onClick={() => setActiveGate(s.scaleId)}>
                             Scale {s.scaleId.replace('GATE_', '')}
                         </button>
                     ))}

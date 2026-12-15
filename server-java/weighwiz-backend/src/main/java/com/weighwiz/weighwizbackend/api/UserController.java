@@ -197,11 +197,17 @@ public class UserController {
     @PreAuthorize("hasAnyAuthority('superadmin', 'admin')")
     public List<Map<String, Object>> getLogins(
             @RequestParam(required = false) String date,
+            @RequestParam(required = false) String from,
+            @RequestParam(required = false) String to,
             @RequestParam(required = false) String month,
             @RequestParam(required = false) String year) {
         return auditRepo.findAll().stream()
             .filter(a -> "LOGIN".equals(a.getAction()) && a.getTimestamp() != null)
             .filter(a -> date == null || date.isBlank() || a.getTimestamp().toLocalDate().toString().equals(date.trim()))
+            .filter(a -> from == null || from.isBlank() || !a.getTimestamp().toLocalDate().toString().isEmpty()
+                    && a.getTimestamp().toLocalDate().compareTo(java.time.LocalDate.parse(from.trim())) >= 0)
+            .filter(a -> to == null || to.isBlank()
+                    || a.getTimestamp().toLocalDate().compareTo(java.time.LocalDate.parse(to.trim())) <= 0)
             .filter(a -> month == null || month.isBlank() || a.getTimestamp().toLocalDate().toString().startsWith(month.trim()))
             .filter(a -> year == null || year.isBlank() || String.valueOf(a.getTimestamp().getYear()).equals(year.trim()))
             .sorted((a, b) -> b.getTimestamp().compareTo(a.getTimestamp()))

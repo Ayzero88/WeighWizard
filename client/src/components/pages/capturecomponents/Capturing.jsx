@@ -197,7 +197,7 @@ const Capturing = ({handleInputChange, showStart, setShowStart, clearCapParams, 
                           key={g}
                           type="button"
                           onClick={() => selectGate(g)}
-                          style={{ fontWeight: gate === g ? 'bold' : 'normal', opacity: gate === g ? 1 : 0.6 }}
+                          className={gate === g ? 'scale-nav-btn active' : 'scale-nav-btn'}
                         >
                           Scale {g.replace('GATE_', '')}
                         </button>
