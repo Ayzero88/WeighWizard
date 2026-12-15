@@ -9,6 +9,7 @@ export const RULES = {
   backup: ["superadmin", "admin", "operator"],
   restoreBackup: ["superadmin", "admin"],
   viewLogins: ["superadmin", "admin"],
+  testConnection: ["superadmin", "admin", "operator"],
   cameraSettings: ["superadmin", "admin"],
   manageUsers: ["superadmin", "admin"],
 };

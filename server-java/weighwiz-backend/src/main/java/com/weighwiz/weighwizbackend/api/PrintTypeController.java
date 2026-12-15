@@ -4,6 +4,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
@@ -48,6 +49,7 @@ public class PrintTypeController {
     }
 
     @PostMapping
+    @PreAuthorize("hasAnyAuthority('superadmin', 'admin')")
     public Map<String, String> savePrintType(@RequestBody PrintTypeRequest body) {
         String scaleId = normalize(body.scaleId);
 
@@ -119,6 +121,7 @@ public class PrintTypeController {
     }
 
     @GetMapping
+    @PreAuthorize("hasAnyAuthority('superadmin', 'admin', 'operator', 'service')")
     public Map<String, Object> getPrintType(@RequestParam(required = false) String scaleId) {
         String id = normalize(scaleId);
 

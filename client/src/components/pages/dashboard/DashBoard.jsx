@@ -16,6 +16,7 @@ import Service from './Service';
 import CreateTabs from './CreateTabs';
 import Tooltip from '../../reuse/Tooltip';
 import RequireRole from '../../auth/RequiredRole';
+import { RULES, hasRole } from '../../auth/roles';
 import OperatorOnDuty from './OperatorOnDuty';
 import { BaseUrl, getWsUrl } from '../../reuse/BaseUrl';
 import axios from 'axios';
@@ -258,7 +259,7 @@ const DashBoard = ({homeComponent, setHomeComponent, content, setContent,  handl
                             {["superadmin", "admin", "operator"].includes(user?.role) && <li onClick={()=>handleContents(2)}> <FaWeight color='#fff'/> Scale Params</li>}
                             {["superadmin", "admin"].includes(user?.role) && <li onClick={()=>handleContents(3)}> <FaArrowUp color='#fff'/> Update Params</li>}
                             {["superadmin", "admin"].includes(user?.role) && <li onClick={()=>handleContents(4)}> <FaPrint color='#fff'/> Weigh Config</li>}
-                            {["superadmin", "admin", "operator"].includes(user?.role) && <li onClick={()=>handleContents(5)}> <FaLink color='#fff'/> Test Connection </li>}
+                            {hasRole(user, RULES.testConnection) && <li onClick={()=>handleContents(5)}> <FaLink color='#fff'/> Test Connection </li>}
                             {["superadmin", "admin", "operator"].includes(user?.role) && <li onClick={()=>handleContents(6)}> <FaCamera color='#fff'/> Capture Weight</li>}
                             {["superadmin", "admin", "operator"].includes(user?.role) && <li onClick={()=>handleContents(7)}> <FaCog color='#fff'/> Service Center</li>}
                             {["superadmin", "admin"].includes(user?.role) && <li onClick={()=>handleContents(9)}> <FaVideo color='#fff'/> Camera Settings</li>}
@@ -307,7 +308,7 @@ const DashBoard = ({homeComponent, setHomeComponent, content, setContent,  handl
             }
 
             {content.test && 
-                <RequireRole allowedRoles={["superadmin", "admin"]} showAlert={showAlert} setComp={setContent} comp='home'>
+                <RequireRole allowedRoles={RULES.testConnection} showAlert={showAlert} setComp={setContent} comp='home'>
                     <Test/>
                 </RequireRole>
             }

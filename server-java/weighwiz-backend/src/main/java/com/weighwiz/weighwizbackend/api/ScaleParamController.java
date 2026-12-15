@@ -65,6 +65,7 @@ public class ScaleParamController {
     // Get all scale params (both gates, enabled or not — the config screen needs to see
     // a disabled Gate 2 in order to offer turning it on)
     @GetMapping
+    @PreAuthorize("hasAnyAuthority('superadmin', 'admin', 'operator', 'service')")
     public List<ScaleParamService> getAll() {
         return repo.findAll();
     }
