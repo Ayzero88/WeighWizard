@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import axios from 'axios';
-import { FaPlug, FaStop } from 'react-icons/fa';
+import { FaPlug, FaStop, FaSyncAlt } from 'react-icons/fa';
 import { BaseUrl } from '../../reuse/BaseUrl';
 
 // Local Scale agent: this branch PC reads its OWN scale and pushes weight to
@@ -33,6 +33,9 @@ const SerialAgent = ({ showAlert, enabledScales }) => {
   const [btMode, setBtMode] = useState(() => localStorage.getItem('weighwiz-agent-bt') || 'com');
   const [host, setHost] = useState(() => localStorage.getItem('weighwiz-agent-host') || '');
   const [tcpPort, setTcpPort] = useState(() => localStorage.getItem('weighwiz-agent-tcpport') || '10001');
+  const [comPort, setComPort] = useState(() => localStorage.getItem('weighwiz-agent-comport') || '');
+  const [comPorts, setComPorts] = useState([]);
+  const [comLoading, setComLoading] = useState(false);
   const [running, setRunning] = useState(false);
   const [last, setLast] = useState('');
   const portRef = useRef(null);
@@ -47,6 +50,7 @@ const SerialAgent = ({ showAlert, enabledScales }) => {
   const serialSupported = typeof navigator !== 'undefined' && 'serial' in navigator;
   const bleSupported = typeof navigator !== 'undefined' && 'bluetooth' in navigator;
   const tcpSupported = typeof window !== 'undefined' && !!window.weighwizTcp;
+  const serialBridge = typeof window !== 'undefined' ? window.weighwizSerial : null;
 
   const push = async (value, raw) => {
     try {
@@ -81,6 +85,7 @@ const SerialAgent = ({ showAlert, enabledScales }) => {
     localStorage.setItem('weighwiz-agent-bt', btMode);
     localStorage.setItem('weighwiz-agent-host', host.trim());
     localStorage.setItem('weighwiz-agent-tcpport', String(tcpPort));
+    if (comPort) localStorage.setItem('weighwiz-agent-comport', comPort);
   };
   const connected = (label) => {
     savePrefs(); stopRef.current = false; bufferRef.current = ''; setRunning(true);
@@ -96,6 +101,7 @@ const SerialAgent = ({ showAlert, enabledScales }) => {
       showAlert(`This serial setting (${dataBits} data bits, ${stopBits} stop bits, ${parity} parity) cannot open through Local Scale browser serial. Connect that scale on the server serial instead.`, 'error');
       return;
     }
+    if (serialBridge?.choose && comPort) { try { await serialBridge.choose(comPort); } catch {} }
     const port = await navigator.serial.requestPort();
     await port.open({ baudRate: Number(baud) || 9600, dataBits: Number(dataBits) || 8, stopBits: Number(stopBits) || 1, parity });
     portRef.current = port;
@@ -170,7 +176,24 @@ const SerialAgent = ({ showAlert, enabledScales }) => {
     try { await window.weighwizTcp?.disconnect(); } catch {}
     setRunning(false);
   };
-  useEffect(() => () => { stop(); }, []);
+  const refreshComPorts = async () => {
+    if (!serialBridge?.listPorts) {
+      // Plain browser cannot list COM ports: offer COM1..COM16 manually,
+      // the browser picker still confirms the actual port on Connect.
+      const manual = Array.from({ length: 16 }, (_, i) => ({ comPort: `COM${i + 1}`, name: '' }));
+      setComPorts(manual);
+      setComPort((prev) => (manual.some((x) => x.comPort === prev) ? prev : manual[0].comPort));
+      return;
+    }
+    setComLoading(true);
+    try {
+      const res = await serialBridge.listPorts();
+      const ports = res?.ports || [];
+      setComPorts(ports);
+      setComPort((prev) => (ports.some((x) => x.comPort === prev) ? prev : (ports[0]?.comPort || prev || '')));
+    } catch { setComPorts([]); } finally { setComLoading(false); }
+  };
+  useEffect(() => { refreshComPorts(); return () => { stop(); }; }, []);
 
   const showBaud = connType === 'serial' || (connType === 'bluetooth' && btMode === 'com');
   return (
@@ -203,6 +226,15 @@ const SerialAgent = ({ showAlert, enabledScales }) => {
         )}
         {showBaud && (
           <>
+            <label>COM port
+              <span className='serial-agent-comrow'>
+                <select value={comPort} disabled={running || comLoading} onChange={(e) => { setComPort(e.target.value); localStorage.setItem('weighwiz-agent-comport', e.target.value); }}>
+                  {comPorts.length === 0 && <option value=''>{comLoading ? 'Searching...' : 'No COM port found'}</option>}
+                  {comPorts.map((x) => <option key={x.comPort} value={x.comPort}>{x.comPort}{x.name && !x.name.toUpperCase().includes(x.comPort) ? ` - ${x.name}` : ''}</option>)}
+                </select>
+                <button type='button' className='ghost' title='Refresh COM ports' disabled={running || comLoading} onClick={refreshComPorts}><FaSyncAlt /></button>
+              </span>
+            </label>
             <label>Baud rate
               <select value={baud} disabled={running} onChange={(e) => setBaud(Number(e.target.value))}>
                 {[1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200].map((b) => <option key={b} value={b}>{b}</option>)}

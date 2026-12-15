@@ -1725,3 +1725,5 @@ select {
 .serial-agent-fields label{gap:.45rem}
 .serial-agent-fields input{padding:.55rem .65rem;border:1px solid #cfc4ae;border-radius:8px;background:#fffdf8}
 .serial-agent-status{margin:.5rem 0}
+.serial-agent-comrow{display:flex;gap:.4rem;align-items:center}
+.serial-agent-comrow button.ghost{background:#eee;color:#8a6d3b;padding:.55rem .7rem}

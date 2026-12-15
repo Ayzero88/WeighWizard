@@ -324,12 +324,19 @@ const createWindow = () => {
     },
   });
 
-  // Allow Web Serial (Local Scale) and auto-pick the first COM port offered.
+  // Allow Web Serial (Local Scale); auto-pick the COM port chosen in the
+  // Local Scale dropdown (sent via serial:choose before requestPort),
+  // falling back to the first port offered.
   session.defaultSession.setPermissionCheckHandler((_wc, permission) => permission === "serial" || permission === "bluetooth");
   session.defaultSession.setDevicePermissionHandler((details) => details.deviceType === "serial" || details.deviceType === "bluetooth");
   mainWindow.webContents.session.on("select-serial-port", (event, portList, _wc, callback) => {
     event.preventDefault();
-    callback(portList && portList.length ? portList[0].portId : "");
+    const wanted = String(chosenComPort || "").toUpperCase();
+    const match = wanted && (portList || []).find((port) =>
+      String(port.displayName || "").toUpperCase().includes(wanted) ||
+      String(port.portId || "").toUpperCase().includes(wanted) ||
+      String(port.portName || "").toUpperCase() === wanted);
+    callback(match ? match.portId : (portList && portList.length ? portList[0].portId : ""));
   });
 
   mainWindow
@@ -608,6 +615,38 @@ const isFromSetupWindow = (event) =>
 // Save done: start the app again from scratch so it takes the normal, proven start path
 const relaunchApp = () => restartApp();
 
+
+// ---------- Serial COM ports (branch PC Local Scale) ----------
+let chosenComPort = "";
+ipcMain.handle("serial:choose", (_event, comPort) => {
+  const clean = String(comPort || "").trim().toUpperCase();
+  chosenComPort = /^COM\d+$/.test(clean) ? clean : "";
+  return { ok: true, comPort: chosenComPort };
+});
+ipcMain.handle("serial:list", () => new Promise((resolve) => {
+  if (process.platform !== "win32") { resolve({ ok: true, ports: [] }); return; }
+  const script = [
+    "$ports = @()",
+    "try { Get-CimInstance Win32_SerialPort | ForEach-Object { $ports += ($_.DeviceID + '|' + $_.Name) } } catch {}",
+    "if (-not $ports) { try { [System.IO.Ports.SerialPort]::GetPortNames() | ForEach-Object { $ports += ($_ + '|') } } catch {} }",
+    "$ports -join \"`n\"",
+  ].join("; ");
+  execFile("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", script],
+    { timeout: 15000, windowsHide: true }, (err, stdout) => {
+      if (err && !stdout) { resolve({ ok: false, ports: [], error: err.message }); return; }
+      const seen = new Set(); const ports = [];
+      for (const line of String(stdout || "").split(/\r?\n/)) {
+        const m = line.trim().match(/^(COM\d+)\|(.*)$/i);
+        if (!m) continue;
+        const com = m[1].toUpperCase();
+        if (seen.has(com)) continue;
+        seen.add(com);
+        ports.push({ comPort: com, name: (m[2] || "").trim() });
+      }
+      ports.sort((a, b) => Number(a.comPort.slice(3)) - Number(b.comPort.slice(3)));
+      resolve({ ok: true, ports });
+    });
+}));
 
 // ---------- Ethernet scale TCP bridge (branch PC Local Scale) ----------
 let scaleSocket = null;
