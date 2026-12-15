@@ -19,6 +19,12 @@ const parseWeight = (raw) => {
   const m = String(raw).match(/-?\d+(\.\d+)?/);
   return m ? Number(m[0]) : null;
 };
+const normalizeComPort = (raw) => {
+  const t = String(raw || '').trim().toUpperCase().replace(/\s+/g, '');
+  const m = t.match(/^(?:COM)?(\d{1,3})$/);
+  return m ? `COM${Number(m[1])}` : t;
+};
+const isValidComPort = (v) => { const m = String(v || '').match(/^COM(\d{1,3})$/); return !!m && Number(m[1]) >= 1 && Number(m[1]) <= 256; };
 const NUS_SERVICE = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
 const NUS_TX = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';
 
@@ -101,7 +107,10 @@ const SerialAgent = ({ showAlert, enabledScales }) => {
       showAlert(`This serial setting (${dataBits} data bits, ${stopBits} stop bits, ${parity} parity) cannot open through Local Scale browser serial. Connect that scale on the server serial instead.`, 'error');
       return;
     }
-    if (serialBridge?.choose && comPort) { try { await serialBridge.choose(comPort); } catch {} }
+    const chosenCom = normalizeComPort(comPort);
+    if (!isValidComPort(chosenCom)) { showAlert('Type a COM port like COM3 (COM1 to COM256), or pick a detected one.', 'error'); return; }
+    setComPort(chosenCom); localStorage.setItem('weighwiz-agent-comport', chosenCom);
+    if (serialBridge?.choose) { try { await serialBridge.choose(chosenCom); } catch {} }
     const port = await navigator.serial.requestPort();
     await port.open({ baudRate: Number(baud) || 9600, dataBits: Number(dataBits) || 8, stopBits: Number(stopBits) || 1, parity });
     portRef.current = port;
@@ -182,7 +191,7 @@ const SerialAgent = ({ showAlert, enabledScales }) => {
       // the browser picker still confirms the actual port on Connect.
       const manual = Array.from({ length: 16 }, (_, i) => ({ comPort: `COM${i + 1}`, name: '' }));
       setComPorts(manual);
-      setComPort((prev) => (manual.some((x) => x.comPort === prev) ? prev : manual[0].comPort));
+      setComPort((prev) => (isValidComPort(normalizeComPort(prev)) ? normalizeComPort(prev) : manual[0].comPort));
       return;
     }
     setComLoading(true);
@@ -190,7 +199,7 @@ const SerialAgent = ({ showAlert, enabledScales }) => {
       const res = await serialBridge.listPorts();
       const ports = res?.ports || [];
       setComPorts(ports);
-      setComPort((prev) => (ports.some((x) => x.comPort === prev) ? prev : (ports[0]?.comPort || prev || '')));
+      setComPort((prev) => (isValidComPort(normalizeComPort(prev)) ? normalizeComPort(prev) : (ports[0]?.comPort || '')));
     } catch { setComPorts([]); } finally { setComLoading(false); }
   };
   useEffect(() => { refreshComPorts(); return () => { stop(); }; }, []);
@@ -228,10 +237,12 @@ const SerialAgent = ({ showAlert, enabledScales }) => {
           <>
             <label>COM port
               <span className='serial-agent-comrow'>
-                <select value={comPort} disabled={running || comLoading} onChange={(e) => { setComPort(e.target.value); localStorage.setItem('weighwiz-agent-comport', e.target.value); }}>
-                  {comPorts.length === 0 && <option value=''>{comLoading ? 'Searching...' : 'No COM port found'}</option>}
-                  {comPorts.map((x) => <option key={x.comPort} value={x.comPort}>{x.comPort}{x.name && !x.name.toUpperCase().includes(x.comPort) ? ` - ${x.name}` : ''}</option>)}
-                </select>
+                <input value={comPort} list='weighwiz-comports' disabled={running} placeholder={comLoading ? 'Searching...' : 'COM3'} autoComplete='off'
+                  onChange={(e) => setComPort(e.target.value.toUpperCase())}
+                  onBlur={(e) => { const v = normalizeComPort(e.target.value); setComPort(v); if (isValidComPort(v)) localStorage.setItem('weighwiz-agent-comport', v); }} />
+                <datalist id='weighwiz-comports'>
+                  {comPorts.map((x) => <option key={x.comPort} value={x.comPort} label={x.name && !x.name.toUpperCase().includes(x.comPort) ? x.name : undefined} />)}
+                </datalist>
                 <button type='button' className='ghost' title='Refresh COM ports' disabled={running || comLoading} onClick={refreshComPorts}><FaSyncAlt /></button>
               </span>
             </label>
