@@ -15,11 +15,18 @@ const ToPdf2 = ({ contentIdName }) => {
 
         const pdfWidth = pdf.internal.pageSize.width;
         const pdfHeight = pdf.internal.pageSize.height;
-        // Fit the whole ticket on one page of the chosen paper size.
-        const scale = Math.min(pdfWidth / canvas.width, pdfHeight / canvas.height);
-        const imgWidth = canvas.width * scale;
-        const imgHeight = canvas.height * scale;
-        pdf.addImage(imgData, 'PNG', (pdfWidth - imgWidth) / 2, 0, imgWidth, imgHeight);
+        // Fit the ticket to the full page width, anchored top-left (0, 0),
+        // never centred. On half paper (A5/A6) a centred ticket lands in
+        // the middle of the sheet; top-left keeps it where the paper is.
+        // If that width makes the ticket taller than the page, scale down
+        // to fit one page, still anchored top-left.
+        let imgWidth = pdfWidth;
+        let imgHeight = canvas.height * pdfWidth / canvas.width;
+        if (imgHeight > pdfHeight) {
+          imgHeight = pdfHeight;
+          imgWidth = canvas.width * pdfHeight / canvas.height;
+        }
+        pdf.addImage(imgData, 'PNG', 0, 0, imgWidth, imgHeight);
         
         // Resolve the Promise with the PDF data
         const pdfData = pdf.output('blob');
