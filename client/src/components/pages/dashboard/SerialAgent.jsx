@@ -89,6 +89,13 @@ const SerialAgent = ({ showAlert, enabledScales }) => {
 
   const startSerial = async (label) => {
     if (!serialSupported) { showAlert('Web Serial is not available here. Open WeighWiz in the desktop app on the branch PC.', 'error'); return; }
+    // Web Serial only opens dataBits 7/8, stopBits 1/2, parity none/even/odd.
+    // All values are offered in the dropdowns, but unsupported combos cannot
+    // open here; never silently change them.
+    if (![7, 8].includes(Number(dataBits)) || ![1, 2].includes(Number(stopBits)) || !['none', 'even', 'odd'].includes(parity)) {
+      showAlert(`This serial setting (${dataBits} data bits, ${stopBits} stop bits, ${parity} parity) cannot open through Local Scale browser serial. Connect that scale on the server serial instead.`, 'error');
+      return;
+    }
     const port = await navigator.serial.requestPort();
     await port.open({ baudRate: Number(baud) || 9600, dataBits: Number(dataBits) || 8, stopBits: Number(stopBits) || 1, parity });
     portRef.current = port;
@@ -203,14 +210,12 @@ const SerialAgent = ({ showAlert, enabledScales }) => {
             </label>
             <label>Data bits
               <select value={dataBits} disabled={running} onChange={(e) => setDataBits(Number(e.target.value))}>
-                <option value={7}>7</option>
-                <option value={8}>8</option>
+                {[5, 6, 7, 8].map((d) => <option key={d} value={d}>{d}</option>)}
               </select>
             </label>
             <label>Stop bits
               <select value={stopBits} disabled={running} onChange={(e) => setStopBits(Number(e.target.value))}>
-                <option value={1}>1</option>
-                <option value={2}>2</option>
+                {[1, 1.5, 2].map((s) => <option key={s} value={s}>{s}</option>)}
               </select>
             </label>
             <label>Parity
@@ -218,6 +223,8 @@ const SerialAgent = ({ showAlert, enabledScales }) => {
                 <option value='none'>None</option>
                 <option value='even'>Even</option>
                 <option value='odd'>Odd</option>
+                <option value='mark'>Mark</option>
+                <option value='space'>Space</option>
               </select>
             </label>
           </>
