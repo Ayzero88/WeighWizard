@@ -1159,6 +1159,7 @@ select {
 }
 
 .backup-wrap {
+  position: relative;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -1191,11 +1192,13 @@ select {
 }
 
 .backup-exit {
+  position: absolute;
+  top: 1rem;
+  left: 1rem;
   display: flex;
-  justify-content: flex-start;
   align-items: center;
-  width: 100%;
   cursor: pointer;
+  z-index: 1;
 }
 
 .overlay {
