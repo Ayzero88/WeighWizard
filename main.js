@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, screen } = require("electron");
+const { app, BrowserWindow, ipcMain, screen, session } = require("electron");
 const { spawn, exec } = require("child_process");
 const path = require("path");
 const http = require("http");
@@ -40,6 +40,17 @@ const HOST_REGEX = /^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$/;
 
 let backendUrl = `http://localhost:${BACKEND_PORT}`;
 const healthUrl = () => `${backendUrl}/health`;
+
+// Web Serial needs a secure context. Client mode loads http://<server-ip>:8080,
+// which Chromium treats as insecure, so navigator.serial disappears. Mark the
+// saved server origin secure for this app only, before the app is ready.
+try {
+  const earlyConfig = JSON.parse(fs.readFileSync(path.join(app.getPath("userData"), "weighwiz-config.json"), "utf8"));
+  if (earlyConfig && earlyConfig.mode === "client" && earlyConfig.serverHost) {
+    app.commandLine.appendSwitch("unsafely-treat-insecure-origin-as-secure",
+      `http://${earlyConfig.serverHost}:${earlyConfig.serverPort || 8080}`);
+  }
+} catch {}
 
 const gotSingleInstanceLock = app.requestSingleInstanceLock();
 if (!gotSingleInstanceLock) {
@@ -309,6 +320,14 @@ const createWindow = () => {
       nodeIntegration: false,
       contextIsolation: true,
     },
+  });
+
+  // Allow Web Serial (Local Scale) and auto-pick the first COM port offered.
+  session.defaultSession.setPermissionCheckHandler((_wc, permission) => permission === "serial");
+  session.defaultSession.setDevicePermissionHandler((details) => details.deviceType === "serial");
+  mainWindow.webContents.session.on("select-serial-port", (event, portList, _wc, callback) => {
+    event.preventDefault();
+    callback(portList && portList.length ? portList[0].portId : "");
   });
 
   mainWindow
