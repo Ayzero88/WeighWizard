@@ -66,10 +66,16 @@ let lastSent = 0;
 let alertFn = null;
 let pushErrorShown = false;
 let autoTried = false;
+let heartbeatTimer = null;
+let reconnectTimer = null;
+let bufferTimer = null;
+let lastValue = null;
+let lastRaw = '';
 
 const alert = (msg, kind) => { if (alertFn) alertFn(msg, kind); };
 
 const push = async (value, raw) => {
+  lastValue = value; lastRaw = raw || String(value);
   try {
     await axios.post(`${BaseUrl}/scale/agent`, { scaleId: state.settings.gate, value, raw });
     pushErrorShown = false;
@@ -82,6 +88,13 @@ const push = async (value, raw) => {
 };
 const feedText = (text) => {
   buffer += text;
+  if (bufferTimer) clearTimeout(bufferTimer);
+  bufferTimer = setTimeout(() => {
+    const pending = buffer.trim(); buffer = '';
+    if (!pending) return;
+    const w = parseWeight(pending);
+    if (w !== null) { lastSent = Date.now(); push(w, pending); }
+  }, 350);
   const lines = buffer.split(/[\r\n]+/);
   buffer = lines.pop() || '';
   for (const line of lines) {
@@ -94,15 +107,37 @@ const feedText = (text) => {
   }
 };
 const connected = (label) => {
+  if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+  if (heartbeatTimer) clearInterval(heartbeatTimer);
+  // Keep the server AgentRegistry + WebSocket weight fresh even when the
+  // indicator sends one reading then stays silent at a stable weight.
+  heartbeatTimer = setInterval(() => {
+    if (!stopFlag && state.running && lastValue !== null) push(lastValue, lastRaw);
+  }, 3000);
   saveSettings(state.settings);
   localStorage.setItem('weighwiz-agent-autoconnect', '1');
   stopFlag = false; buffer = '';
   setState({ running: true, connecting: false, label, error: '' });
   alert(`Local scale (${label}) connected for ${state.settings.gate.replace('_', ' ')}. Sending weight to server.`, 'success');
 };
-const disconnected = (msg) => {
-  setState({ running: false, connecting: false, label: '' });
-  if (msg && !stopFlag) { setState({ error: msg }); alert(msg, 'error'); }
+const disconnected = (msg, retry = true) => {
+  if (heartbeatTimer) { clearInterval(heartbeatTimer); heartbeatTimer = null; }
+  tcpCleanup.forEach((fn) => { try { fn(); } catch {} }); tcpCleanup = [];
+  const oldPort = port; port = null; reader = null;
+  if (oldPort) oldPort.close().catch(() => {});
+  ble = null; buffer = '';
+  if (stopFlag) { setState({ running: false, connecting: false, label: '' }); return; }
+  // Unexpected drop (navigation must never look like Disconnect): keep the
+  // last weight, show reconnecting, and reopen automatically. Only the
+  // Disconnect button (stop) ends the agent.
+  if (!retry) { setState({ running: false, connecting: false, label: '', error: msg || '' }); return; }
+  setState({ running: false, connecting: true, label: '', error: msg ? `${msg} Reconnecting...` : 'Reconnecting...' });
+  if (!reconnectTimer) {
+    reconnectTimer = setTimeout(() => {
+      reconnectTimer = null;
+      if (!stopFlag) { setState({ connecting: false }); localScaleAgent.start(true); }
+    }, 3000);
+  }
 };
 
 const openSerialPort = async (chosenPort, label) => {
@@ -157,13 +192,13 @@ const startEthernet = async () => {
   if (!String(s.host).trim()) { alert('Enter the scale or converter IP address.', 'error'); return; }
   tcpCleanup = [
     window.weighwizTcp.onData((text) => feedText(text)),
-    window.weighwizTcp.onError((msg) => { if (!stopFlag) setState({ error: `Ethernet scale error: ${msg}` }); }),
+    window.weighwizTcp.onError((msg) => { if (!stopFlag && state.running) setState({ error: `Ethernet scale error: ${msg}` }); }),
     window.weighwizTcp.onClose(() => { if (!stopFlag) disconnected('Ethernet scale disconnected.'); }),
   ];
   const res = await window.weighwizTcp.connect(String(s.host).trim(), Number(s.tcpPort));
   if (!res?.ok) {
     tcpCleanup.forEach((fn) => fn()); tcpCleanup = [];
-    disconnected();
+    disconnected('', false);
     alert(`Could not connect to scale at ${String(s.host).trim()}:${s.tcpPort}. ${res?.error || ''}`, 'error');
     return;
   }
@@ -201,6 +236,7 @@ const localScaleAgent = {
   },
   start: async (auto = false) => {
     if (state.running || state.connecting) return;
+    if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
     stopFlag = false;
     setState({ connecting: true, error: '' });
     const s = state.settings;
@@ -216,6 +252,10 @@ const localScaleAgent = {
   },
   stop: async () => {
     stopFlag = true;
+    if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+    if (heartbeatTimer) { clearInterval(heartbeatTimer); heartbeatTimer = null; }
+    if (bufferTimer) { clearTimeout(bufferTimer); bufferTimer = null; }
+    lastValue = null; lastRaw = ''; buffer = '';
     localStorage.setItem('weighwiz-agent-autoconnect', '0');
     try { await reader?.cancel(); } catch {}
     try { await port?.close(); } catch {}
@@ -232,8 +272,8 @@ const localScaleAgent = {
   autoReconnect: (enabledScales) => {
     if (autoTried || state.running || state.connecting) return;
     if (localStorage.getItem('weighwiz-agent-autoconnect') !== '1') return;
-    const gates = enabledScales?.length ? enabledScales : [];
-    if (gates.length && !gates.includes(state.settings.gate)) return; // wait for real list
+    // Saved gate was already licence-checked when first connected; do not
+    // strand it because the enabled list has not loaded / differs on reload.
     autoTried = true;
     localScaleAgent.start(true);
   },

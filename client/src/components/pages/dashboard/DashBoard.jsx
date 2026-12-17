@@ -256,6 +256,18 @@ const DashBoard = ({homeComponent, setHomeComponent, content, setContent,  handl
       localScaleAgent.autoReconnect(visibleScales);
     }, [visibleScales.join(',')]);
 
+    // Same-PC Local Scale weight fills Capture immediately, without waiting
+    // for the server to broadcast it back over the WebSocket.
+    useEffect(() => localScaleAgent.subscribe((agent) => {
+      if ((agent.running || agent.connecting) && agent.last !== '') {
+        const gate = agent.settings.gate;
+        const value = agent.last === 'Overrange' ? 'Overload' : Number(agent.last);
+        if (value === 'Overload' || !Number.isNaN(value)) {
+          setWeights(prev => prev[gate] === value ? prev : { ...prev, [gate]: value });
+        }
+      }
+    }), []);
+
 
   return (
     <div className='dash-wrap'>

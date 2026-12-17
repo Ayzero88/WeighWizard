@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { FaCamera, FaPlay, FaStop, FaWeight } from 'react-icons/fa'
+import localScaleAgent from '../dashboard/localScaleAgent';
 
 
 const Capturing = ({handleInputChange, showStart, setShowStart, clearCapParams, clearTicketField, weight: weightProp, setWeight, showStop, 
@@ -18,9 +19,16 @@ const Capturing = ({handleInputChange, showStart, setShowStart, clearCapParams, 
   };
 
   // The scale being captured from. Everything below keeps using `weight` and `decimalSet`.
-  const scales = enabledScales && enabledScales.length ? enabledScales : ['GATE_1'];
-  const gate = scales.includes(activeGate) ? activeGate : scales[0];
-  const weight = weights ? (weights[gate] ?? null) : weightProp;
+  const [agent, setAgent] = useState(localScaleAgent.getState());
+  useEffect(() => { setAgent(localScaleAgent.getState()); return localScaleAgent.subscribe(setAgent); }, []);
+  const agentGate = (agent.running || agent.connecting) && agent.last !== '' ? agent.settings.gate : null;
+  const baseScales = enabledScales && enabledScales.length ? enabledScales : ['GATE_1'];
+  const scales = agentGate && !baseScales.includes(agentGate) ? [...baseScales, agentGate] : baseScales;
+  // Local Scale on this PC wins: capture from its gate with its live weight,
+  // even if the server WebSocket still shows another gate / 0.0.
+  const gate = agentGate || (scales.includes(activeGate) ? activeGate : scales[0]);
+  const agentWeight = agentGate ? (agent.last === 'Overrange' ? 'Overload' : Number(agent.last)) : null;
+  const weight = agentGate ? agentWeight : (weights ? (weights[gate] ?? null) : weightProp);
   const decimalSet = decimalSets?.[gate] ?? decimalSetProp;
 
   // Manual entry: only when switched on for this scale (Weigh Configuration) and only for superadmin/admin

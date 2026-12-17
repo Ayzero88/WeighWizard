@@ -50,6 +50,10 @@ public class ScaleReaderInstance {
         executor.submit(() -> {
             while (running.get()) {
                 try {
+                    // Local Scale agent owns this gate: do not even open the
+                    // server connection (a single-client TCP indicator would
+                    // drop the branch PC when the server also connects).
+                    if (AgentRegistry.isActive(scaleId)) { Thread.sleep(1000); continue; }
                     reconnectRequested = false;
                     ScaleParamService config = configSupplier.get();   // fresh from the database
                     connection = createConnection(config);
@@ -133,7 +137,7 @@ public class ScaleReaderInstance {
         try (BufferedReader reader =
                 new BufferedReader(new InputStreamReader(conn.getInputStream()))) {
 
-            while (running.get() && !reconnectRequested && conn.isOpen()) {
+            while (running.get() && !reconnectRequested && conn.isOpen() && !AgentRegistry.isActive(scaleId)) {
                 if (out != null && System.currentTimeMillis() - lastRequestTime >= SMA_REQUEST_INTERVAL_MS) {
                     try {
                         out.write(SMA_WEIGHT_REQUEST);

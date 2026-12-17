@@ -5,6 +5,7 @@ import Btn from '../../reuse/Btn';
 import { FiPlay, FiStopCircle } from 'react-icons/fi';
 import useWebSocket from './ManageWS';
 import { BaseUrl, getWsUrl } from '../../reuse/BaseUrl';
+import localScaleAgent from './localScaleAgent';
 
 const weightColor = (w) => {
   if (!w) return "gray";
@@ -26,6 +27,12 @@ const Test = ({ enabledScales: enabledScalesProp }) => {
   // Only the licence/user-enabled scales passed from DashBoard (same list as
   // Local Scale and Capture), never every scale configured in the database.
   const enabledScales = enabledScalesProp?.length ? enabledScalesProp : ['GATE_1'];
+  const [agent, setAgent] = useState(localScaleAgent.getState());
+  useEffect(() => { setAgent(localScaleAgent.getState()); return localScaleAgent.subscribe(setAgent); }, []);
+  // A live Local Scale on this PC owns its gate: Dump shows that gate only,
+  // with the agent weight directly, never server-reader errors for other gates.
+  const agentGate = (agent.running || agent.connecting) && agent.last !== '' ? agent.settings.gate : null;
+  const displayScales = agentGate ? [agentGate] : enabledScales;
 
   // Fetch the enabled scales, then each one's capacity & resolution ONCE
 useEffect(() => {
@@ -64,11 +71,11 @@ useEffect(() => {
       </h2>
 
       <div className='dump-site' style={{ display: 'flex', gap: '2rem' }}>
-        {enabledScales.map(id => (
+        {displayScales.map(id => (
           <div key={id}>
             <h3 style={{color: "white", marginBottom: "1rem"}}>Scale {id.replace('GATE_', '')}</h3>
-            <h2 style={{ color: weightColor(weights[id]) }}>
-              <FaWeight /> {weights[id] || "--"}
+            <h2 style={{ color: weightColor(id === agentGate ? String(agent.last) : weights[id]) }}>
+              <FaWeight /> {(id === agentGate ? agent.last : weights[id]) || "--"}
             </h2>
           </div>
         ))}
