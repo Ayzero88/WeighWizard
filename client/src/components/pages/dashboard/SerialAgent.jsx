@@ -39,7 +39,7 @@ const SerialAgent = ({ showAlert, enabledScales }) => {
     } catch { setComPorts([]); } finally { setComLoading(false); }
   };
   useEffect(() => { refreshComPorts(); }, []);
-  const start = () => { set({ gate: gateValue }); localScaleAgent.start(false); };
+  const start = () => { set({ gate: gateValue }); localScaleAgent.start(); };
   const stop = () => localScaleAgent.stop();
   const showBaud = connType === 'serial' || (connType === 'bluetooth' && btMode === 'com');
   return (

@@ -4,9 +4,8 @@ import { BaseUrl } from '../../reuse/BaseUrl';
 // Module singleton: the Local Scale connection lives here, NOT in the
 // SerialAgent page component. Navigating to Dump Site / Capture / anywhere
 // in the dashboard must not kill the socket or serial reader. The page only
-// subscribes to this state. On full app reload, autoReconnect() restores
-// Ethernet (saved IP/port) and serial/Bluetooth COM (previously granted
-// port via navigator.serial.getPorts) when the operator left it connected.
+// subscribes to this state. Settings survive reload, but no connection is
+// made on mount or refresh: only the operator pressing Connect starts it.
 const isOverrange = (raw) => {
   const u = String(raw || '').trim().toUpperCase();
   return u.includes('^^^') || u.includes('OVER') || u.includes('OVR') || /(^|\b)OL\b/.test(u) || u.startsWith('OL')
@@ -65,9 +64,7 @@ let buffer = '';
 let lastSent = 0;
 let alertFn = null;
 let pushErrorShown = false;
-let autoTried = false;
 let heartbeatTimer = null;
-let reconnectTimer = null;
 let bufferTimer = null;
 let lastValue = null;
 let lastRaw = '';
@@ -119,7 +116,6 @@ const feedText = (text) => {
   }
 };
 const connected = (label) => {
-  if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
   if (heartbeatTimer) clearInterval(heartbeatTimer);
   // Keep the server AgentRegistry + WebSocket weight fresh even when the
   // indicator sends one reading then stays silent at a stable weight.
@@ -130,29 +126,21 @@ const connected = (label) => {
   }, 3000);
   if (state.readingPaused) pushPausedHeartbeat();
   saveSettings(state.settings);
-  localStorage.setItem('weighwiz-agent-autoconnect', '1');
+  localStorage.removeItem('weighwiz-agent-autoconnect');
   stopFlag = false; buffer = '';
   setState({ running: true, connecting: false, label, error: '' });
   alert(state.readingPaused ? `Local scale (${label}) connected for ${state.settings.gate.replace('_', ' ')}. Reading is paused; press Start to read.` : `Local scale (${label}) connected for ${state.settings.gate.replace('_', ' ')}. Sending weight to server.`, 'success');
 };
-const disconnected = (msg, retry = true) => {
+const disconnected = (msg) => {
   if (heartbeatTimer) { clearInterval(heartbeatTimer); heartbeatTimer = null; }
   tcpCleanup.forEach((fn) => { try { fn(); } catch {} }); tcpCleanup = [];
   const oldPort = port; port = null; reader = null;
   if (oldPort) oldPort.close().catch(() => {});
   ble = null; buffer = '';
   if (stopFlag) { setState({ running: false, connecting: false, label: '' }); return; }
-  // Unexpected drop (navigation must never look like Disconnect): keep the
-  // last weight, show reconnecting, and reopen automatically. Only the
-  // Disconnect button (stop) ends the agent.
-  if (!retry) { setState({ running: false, connecting: false, label: '', error: msg || '' }); return; }
-  setState({ running: false, connecting: true, label: '', error: msg ? `${msg} Reconnecting...` : 'Reconnecting...' });
-  if (!reconnectTimer) {
-    reconnectTimer = setTimeout(() => {
-      reconnectTimer = null;
-      if (!stopFlag) { setState({ connecting: false }); localScaleAgent.start(true); }
-    }, 3000);
-  }
+  // A dropped connection is never reopened automatically. The operator
+  // presses Connect again when ready; settings remain saved.
+  setState({ running: false, connecting: false, label: '', error: msg || '' });
 };
 
 const openSerialPort = async (chosenPort, label) => {
@@ -179,17 +167,11 @@ const openSerialPort = async (chosenPort, label) => {
   if (!stopFlag) disconnected('Local scale disconnected.');
 };
 
-const startSerial = async (label, auto = false) => {
+const startSerial = async (label) => {
   const s = state.settings;
   if (!('serial' in navigator)) { alert('Web Serial is not available here. Open WeighWiz in the desktop app on the branch PC.', 'error'); return; }
   if (![7, 8].includes(Number(s.dataBits)) || ![1, 2].includes(Number(s.stopBits)) || !['none', 'even', 'odd'].includes(s.parity)) {
     alert(`This serial setting (${s.dataBits} data bits, ${s.stopBits} stop bits, ${s.parity} parity) cannot open through Local Scale browser serial. Connect that scale on the server serial instead.`, 'error');
-    return;
-  }
-  if (auto) {
-    const granted = await navigator.serial.getPorts().catch(() => []);
-    if (!granted.length) { setState({ error: 'Local scale was connected before reload. Click Connect to reopen the COM port.' }); return; }
-    await openSerialPort(granted[0], label);
     return;
   }
   const chosenCom = normalizeComPort(s.comPort);
@@ -213,23 +195,16 @@ const startEthernet = async () => {
   const res = await window.weighwizTcp.connect(String(s.host).trim(), Number(s.tcpPort));
   if (!res?.ok) {
     tcpCleanup.forEach((fn) => fn()); tcpCleanup = [];
-    disconnected('', false);
+    disconnected('');
     alert(`Could not connect to scale at ${String(s.host).trim()}:${s.tcpPort}. ${res?.error || ''}`, 'error');
     return;
   }
   connected('Ethernet');
 };
 
-const startBle = async (auto = false) => {
+const startBle = async () => {
   if (!('bluetooth' in navigator)) { alert('Bluetooth LE is not available here. Pair the scale in Windows and use Bluetooth COM port instead.', 'error'); return; }
-  let device = null;
-  if (auto && navigator.bluetooth.getDevices) {
-    const known = await navigator.bluetooth.getDevices().catch(() => []);
-    device = known[0] || null;
-    if (!device) { setState({ error: 'Local scale was connected before reload. Click Connect to reopen Bluetooth.' }); return; }
-  } else {
-    device = await navigator.bluetooth.requestDevice({ filters: [{ services: [NUS_SERVICE] }], optionalServices: [NUS_SERVICE] });
-  }
+  const device = await navigator.bluetooth.requestDevice({ filters: [{ services: [NUS_SERVICE] }], optionalServices: [NUS_SERVICE] });
   const server = await device.gatt.connect();
   const service = await server.getPrimaryService(NUS_SERVICE);
   const tx = await service.getCharacteristic(NUS_TX);
@@ -266,19 +241,17 @@ const localScaleAgent = {
     saveSettings(settings);
     setState({ settings });
   },
-  start: async (auto = false) => {
-    // Manual Connect means read now. Auto-reconnect preserves a Stop pressed
-    // in Dump Site / Capture (and the paused default after app reload).
-    if (!auto) localScaleAgent.setReadingPaused(false);
+  start: async () => {
+    // Only the Connect button calls start(). Manual Connect means read now.
+    localScaleAgent.setReadingPaused(false);
     if (state.running || state.connecting) return;
-    if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
     stopFlag = false;
     setState({ connecting: true, error: '' });
     const s = state.settings;
     try {
       if (s.connType === 'ethernet') await startEthernet();
-      else if (s.connType === 'bluetooth' && s.btMode === 'ble') await startBle(auto);
-      else await startSerial(s.connType === 'bluetooth' ? 'Bluetooth COM' : 'Serial', auto);
+      else if (s.connType === 'bluetooth' && s.btMode === 'ble') await startBle();
+      else await startSerial(s.connType === 'bluetooth' ? 'Bluetooth COM' : 'Serial');
     } catch (e) {
       if (e.name !== 'NotFoundError') alert(`Could not connect the local scale (${e.message}).`, 'error');
     } finally {
@@ -287,11 +260,10 @@ const localScaleAgent = {
   },
   stop: async () => {
     stopFlag = true;
-    if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
     if (heartbeatTimer) { clearInterval(heartbeatTimer); heartbeatTimer = null; }
     if (bufferTimer) { clearTimeout(bufferTimer); bufferTimer = null; }
     lastValue = null; lastRaw = ''; buffer = '';
-    localStorage.setItem('weighwiz-agent-autoconnect', '0');
+    localStorage.removeItem('weighwiz-agent-autoconnect');
     try { await reader?.cancel(); } catch {}
     try { await port?.close(); } catch {}
     port = null; reader = null;
@@ -302,15 +274,6 @@ const localScaleAgent = {
     tcpCleanup = [];
     try { await window.weighwizTcp?.disconnect(); } catch {}
     setState({ running: false, connecting: false, readingPaused: true, label: '', last: '' });
-  },
-  // Called from DashBoard (always mounted) once enabled scales are known.
-  autoReconnect: (enabledScales) => {
-    if (autoTried || state.running || state.connecting) return;
-    if (localStorage.getItem('weighwiz-agent-autoconnect') !== '1') return;
-    // Saved gate was already licence-checked when first connected; do not
-    // strand it because the enabled list has not loaded / differs on reload.
-    autoTried = true;
-    localScaleAgent.start(true);
   },
 };
 export default localScaleAgent;

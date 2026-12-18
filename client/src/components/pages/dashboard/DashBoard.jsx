@@ -251,12 +251,11 @@ const DashBoard = ({homeComponent, setHomeComponent, content, setContent,  handl
       return () => stopWebSocket();
     }, []);
 
-    // Local Scale agent lives outside pages; restore it after reload once
-    // the enabled-scale list is known (Ethernet / granted COM auto-connect).
+    // Local Scale settings are restored, but no scale connection is made
+    // on mount or refresh. The operator must press Connect in Local Scale.
     useEffect(() => {
       localScaleAgent.setAlert(showAlert);
-      localScaleAgent.autoReconnect(visibleScales);
-    }, [visibleScales.join(',')]);
+    }, []);
 
     // Same-PC Local Scale weight fills Capture immediately, without waiting
     // for the server to broadcast it back over the WebSocket.
