@@ -22,16 +22,19 @@ const weightColor = (w) => {
 
 
 const Test = ({ enabledScales: enabledScalesProp }) => {
-  const [isRunning, setIsRunning] = useState(true); // live on open; Start/Stop still work
+  const [isRunning, setIsRunning] = useState(false); // stopped on entry; Start begins reading
+  const [frozen, setFrozen] = useState({});
   const [scaleConfig, setScaleConfig] = useState(null);
   // Only the licence/user-enabled scales passed from DashBoard (same list as
   // Local Scale and Capture), never every scale configured in the database.
   const enabledScales = enabledScalesProp?.length ? enabledScalesProp : ['GATE_1'];
   const [agent, setAgent] = useState(localScaleAgent.getState());
   useEffect(() => { setAgent(localScaleAgent.getState()); return localScaleAgent.subscribe(setAgent); }, []);
+  // Entering Dump Site never starts reading by itself.
+  useEffect(() => { localScaleAgent.setReadingPaused(true); }, []);
   // A live Local Scale on this PC owns its gate: Dump shows that gate only,
   // with the agent weight directly, never server-reader errors for other gates.
-  const agentGate = (agent.running || agent.connecting) && agent.last !== '' ? agent.settings.gate : null;
+  const agentGate = (agent.running || agent.connecting) ? agent.settings.gate : null;
   const displayScales = agentGate ? [agentGate] : enabledScales;
 
   // Fetch the enabled scales, then each one's capacity & resolution ONCE
@@ -53,12 +56,19 @@ useEffect(() => {
   });
 
 
+  const liveValue = (id) => (id === agentGate ? agent.last : weights[id]);
+  const displayValue = (id) => (isRunning ? liveValue(id) : frozen[id]);
+
   const handleStart = () => {
-    
+    localScaleAgent.setReadingPaused(false);
     setIsRunning(true);
   };
 
   const handleStop = () => {
+    // Snapshot first, then pause every source: agent feed/heartbeat and
+    // this page's WebSocket. The displayed reading stays frozen.
+    setFrozen(Object.fromEntries(displayScales.map(id => [id, liveValue(id) || '--'])));
+    localScaleAgent.setReadingPaused(true);
     stop();
     setIsRunning(false);
   };
@@ -74,16 +84,18 @@ useEffect(() => {
         {displayScales.map(id => (
           <div key={id}>
             <h3 style={{color: "white", marginBottom: "1rem"}}>Scale {id.replace('GATE_', '')}</h3>
-            <h2 style={{ color: weightColor(id === agentGate ? String(agent.last) : weights[id]) }}>
-              <FaWeight /> {(id === agentGate ? agent.last : weights[id]) || "--"}
+            <h2 style={{ color: weightColor(String(displayValue(id) || '')) }}>
+              <FaWeight /> {displayValue(id) || "--"}
             </h2>
           </div>
         ))}
       </div>
 
+      <p style={{ color: '#fff', textAlign: 'center' }}>{isRunning ? 'Reading...' : 'Reading paused. Press Start.'}</p>
       <div className='btn'>
         <Btn
           btnName="Start"
+          disabled={isRunning}
           handleClick={handleStart}
           pt="1rem" pb="1rem" pl="1rem" pr="1rem"
           col="#fff" bgc="#b08d57" gp="0.5rem" wt="10rem"
@@ -92,6 +104,7 @@ useEffect(() => {
         />
         <Btn
           btnName="Stop"
+          disabled={!isRunning}
           handleClick={handleStop}
           p="1rem" fs="1rem"
           col="#fff" bgc="#b08d57" gp="0.5rem" wt="10rem"

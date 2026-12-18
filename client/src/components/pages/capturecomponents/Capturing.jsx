@@ -12,8 +12,11 @@ const Capturing = ({handleInputChange, showStart, setShowStart, clearCapParams, 
   });
 
   const [manualValue, setManualValue] = useState('');
+  const [readingActive, setReadingActive] = useState(false);
+  const [frozen, setFrozen] = useState(null);
 
   const selectGate = (g) => {
+    setFrozen(null); // a frozen reading belongs to the gate it came from
     setActiveGate(g);
     try { localStorage.setItem('activeGate', g); } catch {}
   };
@@ -21,19 +24,33 @@ const Capturing = ({handleInputChange, showStart, setShowStart, clearCapParams, 
   // The scale being captured from. Everything below keeps using `weight` and `decimalSet`.
   const [agent, setAgent] = useState(localScaleAgent.getState());
   useEffect(() => { setAgent(localScaleAgent.getState()); return localScaleAgent.subscribe(setAgent); }, []);
-  const agentGate = (agent.running || agent.connecting) && agent.last !== '' ? agent.settings.gate : null;
+  const agentGate = (agent.running || agent.connecting) ? agent.settings.gate : null;
   const baseScales = enabledScales && enabledScales.length ? enabledScales : ['GATE_1'];
   const scales = agentGate && !baseScales.includes(agentGate) ? [...baseScales, agentGate] : baseScales;
   // Local Scale on this PC wins: capture from its gate with its live weight,
   // even if the server WebSocket still shows another gate / 0.0.
   const gate = agentGate || (scales.includes(activeGate) ? activeGate : scales[0]);
-  const agentWeight = agentGate ? (agent.last === 'Overrange' ? 'Overload' : Number(agent.last)) : null;
-  const weight = agentGate ? agentWeight : (weights ? (weights[gate] ?? null) : weightProp);
+  const agentWeight = agentGate && agent.last !== '' ? (agent.last === 'Overrange' ? 'Overload' : Number(agent.last)) : null;
+  const liveWeight = agentGate ? agentWeight : (weights ? (weights[gate] ?? null) : weightProp);
+  // Stopped on entry: no live reading is shown until Start. Stop freezes
+  // the exact reading on screen; Start resumes live updates.
+  const weight = readingActive ? liveWeight : frozen;
   const decimalSet = decimalSets?.[gate] ?? decimalSetProp;
 
   // Manual entry: only when switched on for this scale (Weigh Configuration) and only for superadmin/admin
-  // Live weight (incl. Local Scale agent broadcast) fills on open, no Start needed.
-  useEffect(() => { startWebSocket(); }, []);
+  // Entering Capture never starts reading by itself: pause the Local Scale
+  // agent and close the dashboard WebSocket until the operator presses Start.
+  useEffect(() => {
+    localScaleAgent.setReadingPaused(true);
+    stopWebSocket();
+    setReadingActive(false);
+    setFrozen(null);
+    setShowStart(true);
+    setShowStop(false);
+    setShowCap(false);
+    setShowTare(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const manualAllowed = !!scaleSettings?.[gate]?.manualEntry && ['superadmin', 'admin'].includes(user?.role);
 
  
@@ -44,18 +61,23 @@ const Capturing = ({handleInputChange, showStart, setShowStart, clearCapParams, 
       return;
     }
 
+    localScaleAgent.setReadingPaused(false);
     startWebSocket();
-
-    if (readingRef.current?.innerText !== "Not Connected") {
-      setShowCap(true);
-      setShowTare(true);
-      setShowStop(true);
-      setShowStart(false);
-    }
+    setReadingActive(true);
+    setFrozen(null);
+    // Show the controls straight away; capture handlers still refuse an
+    // empty/invalid weight if the first reading has not arrived yet.
+    setShowCap(true);
+    setShowTare(true);
+    setShowStop(true);
+    setShowStart(false);
   };
 
 
   const handleStop = () => {
+    setFrozen(liveWeight);
+    setReadingActive(false);
+    localScaleAgent.setReadingPaused(true);
     stopWebSocket();
     setShowStop(false);
     setShowStart(true);
@@ -231,8 +253,8 @@ const Capturing = ({handleInputChange, showStart, setShowStart, clearCapParams, 
                         <div className='cap-btns'>
                             {showCap && <button onClick={isToggle.straight ? handleStraightCapture : handleStandardCapture}><FaCamera/></button>}
                             {(showTare && isToggle.straight) && <button onClick={handleTare} ref={tareRef}>Tare</button>}
-                            {(showStart) && <button onClick={handleStart}><FaPlay/></button>}
-                            {showStop && <button className='cap-stop' onClick={handleStop} ><FaStop/></button>}
+                            {(showStart) && <button type='button' aria-label='Start reading' title='Start reading' onClick={handleStart}><FaPlay/></button>}
+                            {showStop && <button type='button' aria-label='Stop reading' title='Stop reading' className='cap-stop' onClick={handleStop} ><FaStop/></button>}
                         </div>
                         {manualAllowed && (
                         <div className='manual-entry'>

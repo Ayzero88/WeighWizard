@@ -51,7 +51,7 @@ const saveSettings = (s) => {
   if (s.comPort) localStorage.setItem('weighwiz-agent-comport', s.comPort);
 };
 
-let state = { running: false, connecting: false, last: '', error: '', label: '', settings: loadSettings() };
+let state = { running: false, connecting: false, readingPaused: true, last: '', error: '', label: '', settings: loadSettings() };
 const listeners = new Set();
 const emit = () => listeners.forEach((fn) => { try { fn(state); } catch {} });
 const setState = (patch) => { state = { ...state, ...patch }; emit(); };
@@ -74,7 +74,14 @@ let lastRaw = '';
 
 const alert = (msg, kind) => { if (alertFn) alertFn(msg, kind); };
 
+const pushPausedHeartbeat = async () => {
+  // Stop must not let the server reader retake (and fight) this gate after
+  // AgentRegistry's 10s window, but it also must not broadcast a weight.
+  // The backend marks the gate agent-owned and returns without broadcasting.
+  try { await axios.post(`${BaseUrl}/scale/agent`, { scaleId: state.settings.gate, paused: true }); } catch {}
+};
 const push = async (value, raw) => {
+  if (state.readingPaused) return;
   lastValue = value; lastRaw = raw || String(value);
   try {
     await axios.post(`${BaseUrl}/scale/agent`, { scaleId: state.settings.gate, value, raw });
@@ -87,6 +94,11 @@ const push = async (value, raw) => {
   }
 };
 const feedText = (text) => {
+  if (state.readingPaused) {
+    buffer = '';
+    if (bufferTimer) { clearTimeout(bufferTimer); bufferTimer = null; }
+    return;
+  }
   buffer += text;
   if (bufferTimer) clearTimeout(bufferTimer);
   bufferTimer = setTimeout(() => {
@@ -112,13 +124,16 @@ const connected = (label) => {
   // Keep the server AgentRegistry + WebSocket weight fresh even when the
   // indicator sends one reading then stays silent at a stable weight.
   heartbeatTimer = setInterval(() => {
-    if (!stopFlag && state.running && lastValue !== null) push(lastValue, lastRaw);
+    if (stopFlag || !state.running) return;
+    if (state.readingPaused) pushPausedHeartbeat();
+    else if (lastValue !== null) push(lastValue, lastRaw);
   }, 3000);
+  if (state.readingPaused) pushPausedHeartbeat();
   saveSettings(state.settings);
   localStorage.setItem('weighwiz-agent-autoconnect', '1');
   stopFlag = false; buffer = '';
   setState({ running: true, connecting: false, label, error: '' });
-  alert(`Local scale (${label}) connected for ${state.settings.gate.replace('_', ' ')}. Sending weight to server.`, 'success');
+  alert(state.readingPaused ? `Local scale (${label}) connected for ${state.settings.gate.replace('_', ' ')}. Reading is paused; press Start to read.` : `Local scale (${label}) connected for ${state.settings.gate.replace('_', ' ')}. Sending weight to server.`, 'success');
 };
 const disconnected = (msg, retry = true) => {
   if (heartbeatTimer) { clearInterval(heartbeatTimer); heartbeatTimer = null; }
@@ -229,12 +244,32 @@ const localScaleAgent = {
   getState: () => state,
   subscribe: (fn) => { listeners.add(fn); return () => listeners.delete(fn); },
   setAlert: (fn) => { alertFn = fn; },
+  setReadingPaused: (paused) => {
+    const next = !!paused;
+    if (state.readingPaused === next) {
+      if (next && state.running) pushPausedHeartbeat();
+      return;
+    }
+    buffer = '';
+    if (bufferTimer) { clearTimeout(bufferTimer); bufferTimer = null; }
+    setState({ readingPaused: next });
+    if (next) {
+      if (state.running) pushPausedHeartbeat();
+    } else if (state.running && lastValue !== null) {
+      // Stable indicators may not send again immediately; republish the
+      // last reading, then fresh feedText readings replace it as they arrive.
+      push(lastValue, lastRaw);
+    }
+  },
   updateSettings: (patch) => {
     const settings = { ...state.settings, ...patch };
     saveSettings(settings);
     setState({ settings });
   },
   start: async (auto = false) => {
+    // Manual Connect means read now. Auto-reconnect preserves a Stop pressed
+    // in Dump Site / Capture (and the paused default after app reload).
+    if (!auto) localScaleAgent.setReadingPaused(false);
     if (state.running || state.connecting) return;
     if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
     stopFlag = false;
@@ -266,7 +301,7 @@ const localScaleAgent = {
     tcpCleanup.forEach((fn) => { try { fn(); } catch {} });
     tcpCleanup = [];
     try { await window.weighwizTcp?.disconnect(); } catch {}
-    setState({ running: false, connecting: false, label: '', last: '' });
+    setState({ running: false, connecting: false, readingPaused: true, label: '', last: '' });
   },
   // Called from DashBoard (always mounted) once enabled scales are known.
   autoReconnect: (enabledScales) => {

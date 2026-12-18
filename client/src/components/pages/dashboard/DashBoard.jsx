@@ -71,7 +71,7 @@ const DashBoard = ({homeComponent, setHomeComponent, content, setContent,  handl
         // ---------- WebSocket ----------
     const startWebSocket = () => {
             wsStopRef.current = false;
-            if (wsRef.current) return; // already running
+            if (wsRef.current && wsRef.current.readyState <= 1) return; // already running
 
             const socket = new WebSocket(getWsUrl());
             wsRef.current = socket;
@@ -81,6 +81,7 @@ const DashBoard = ({homeComponent, setHomeComponent, content, setContent,  handl
             };
 
             socket.onmessage = (event) => {
+                if (wsRef.current !== socket || wsStopRef.current) return;
                 try {
                     const data = JSON.parse(event.data);
                     const scaleId = data.scaleId || "GATE_1";
@@ -114,22 +115,23 @@ const DashBoard = ({homeComponent, setHomeComponent, content, setContent,  handl
 
             socket.onclose = () => {
                 console.log("WebSocket Disconnected");
-                wsRef.current = null;
+                if (wsRef.current === socket) wsRef.current = null;
                 if (!wsStopRef.current) setTimeout(startWebSocket, 2000);
             };
 
             socket.onerror = () => {
-                resetWeights("Not connected");
+                if (wsRef.current === socket && !wsStopRef.current) resetWeights("Not connected");
             };
     };
 
     const stopWebSocket = () => {
         wsStopRef.current = true;
         if (wsRef.current) {
-            wsRef.current.close();
+            const socket = wsRef.current;
             wsRef.current = null;
+            socket.close();
         }
-        resetWeights(null);
+        // Freeze the last weights on Stop; do not blank the reading.
     };
  
     const handleDashToggle = ()=>{
@@ -259,7 +261,7 @@ const DashBoard = ({homeComponent, setHomeComponent, content, setContent,  handl
     // Same-PC Local Scale weight fills Capture immediately, without waiting
     // for the server to broadcast it back over the WebSocket.
     useEffect(() => localScaleAgent.subscribe((agent) => {
-      if ((agent.running || agent.connecting) && agent.last !== '') {
+      if (!agent.readingPaused && (agent.running || agent.connecting) && agent.last !== '') {
         const gate = agent.settings.gate;
         const value = agent.last === 'Overrange' ? 'Overload' : Number(agent.last);
         if (value === 'Overload' || !Number.isNaN(value)) {

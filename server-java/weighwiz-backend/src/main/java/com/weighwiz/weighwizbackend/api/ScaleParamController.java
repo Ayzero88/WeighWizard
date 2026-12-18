@@ -55,6 +55,11 @@ public class ScaleParamController {
         String raw = body.get("raw") == null ? "" : String.valueOf(body.get("raw"));
         Object v = body.get("value");
         AgentRegistry.mark(scaleId);
+        if (Boolean.TRUE.equals(body.get("paused"))) {
+            // Dump/Capture Stop: keep the server reader off this gate without
+            // broadcasting a new (or stale) weight to any screen.
+            return Map.of("status", "paused", "scaleId", scaleId);
+        }
         if (ScaleReaderInstance.isOverrange(raw) || "Overload".equalsIgnoreCase(String.valueOf(v))) {
             broadcaster.broadcastWeight(scaleId, "Overload");
             return Map.of("status", "overload", "scaleId", scaleId);

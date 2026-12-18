@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { FaPlug, FaStop, FaSyncAlt } from 'react-icons/fa';
+import { FaPlug, FaPlay, FaStop, FaSyncAlt } from 'react-icons/fa';
 import localScaleAgent, { normalizeComPort, isValidComPort } from './localScaleAgent';
 
 // UI only: the connection lives in localScaleAgent singleton, so leaving
@@ -15,7 +15,7 @@ const SerialAgent = ({ showAlert, enabledScales }) => {
     setAgent(localScaleAgent.getState());
     return unsub; // unsubscribe only; never stop the agent on unmount
   }, [showAlert]);
-  const { running, connecting, last, error, settings } = agent;
+  const { running, connecting, readingPaused, last, error, settings } = agent;
   const { gate, baud, dataBits, stopBits, parity, connType, btMode, host, tcpPort, comPort } = settings;
   const gateValue = gates.includes(gate) ? gate : gates[0];
   const set = (patch) => localScaleAgent.updateSettings(patch);
@@ -121,9 +121,12 @@ const SerialAgent = ({ showAlert, enabledScales }) => {
         )}
         {!running
           ? <button type='button' disabled={connecting} onClick={start}><FaPlug /> {connecting ? 'Connecting...' : 'Connect'} {connType === 'ethernet' ? 'Ethernet scale' : connType === 'bluetooth' ? 'Bluetooth scale' : 'COM port'}</button>
-          : <button type='button' className='danger' onClick={stop}><FaStop /> Disconnect</button>}
+          : <>
+              {readingPaused && <button type='button' onClick={() => localScaleAgent.setReadingPaused(false)}><FaPlay /> Resume reading</button>}
+              <button type='button' className='danger' onClick={stop}><FaStop /> Disconnect</button>
+            </>}
       </div>
-      <p className='serial-agent-status'>{running ? `Connected. Sending ${gateValue.replace('_', ' ')} weight to server${last ? ` - last: ${last}` : ''}` : connecting ? 'Connecting...' : 'Not connected.'}{error ? ` ${error}` : ''}</p>
+      <p className='serial-agent-status'>{running ? (readingPaused ? `Connected. Reading paused; press Start in Dump Site or Capture Weight, or Resume reading here${last ? ` - last: ${last}` : ''}` : `Connected. Sending ${gateValue.replace('_', ' ')} weight to server${last ? ` - last: ${last}` : ''}`) : connecting ? 'Connecting...' : 'Not connected.'}{error ? ` ${error}` : ''}</p>
     </div>
   );
 };

@@ -53,7 +53,7 @@ const useWebSocket = ({ url, configs, capacity, resolution }) => {
       wsRef.current = null;
     }
 
-    setWeights(emptyWeights);
+    // Freeze the last displayed weights; Start reconnects and updates resume.
   };
 
   useEffect(() => {
