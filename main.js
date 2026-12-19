@@ -628,7 +628,19 @@ const restartApp = () => {
 const isFromSetupWindow = (event) =>
   !!setupWindow && !setupWindow.isDestroyed() && event.sender === setupWindow.webContents;
 
-// Save done: start the app again from scratch so it takes the normal, proven start path
+// Save done: do not restart in-process. On a fresh install that showed a
+// white window for a second and exited. Save, tell the person, close safely,
+// and let them open WeighWiz again from the desktop shortcut.
+const exitAfterSetup = () => {
+  isRestarting = true; // window-all-closed must not race this planned exit
+  stopBackend();
+  stopPostgres();
+  [setupWindow, splashWindow, mainWindow].forEach((win) => {
+    if (win && !win.isDestroyed()) win.close();
+  });
+  setTimeout(() => app.quit(), 300);
+};
+
 const relaunchApp = () => restartApp();
 
 
@@ -717,7 +729,11 @@ ipcMain.handle("config:save", (event, incoming) => {
   if (error) return { ok: false, error };
 
   saveConfig(cleaned);
-  setImmediate(relaunchApp); // let the reply reach the window first
+  config = cleaned;
+  applyAutoStart();
+  // Give the setup window time to show the saved message, then close safely.
+  // No restart attempt: the person opens WeighWiz from the desktop shortcut.
+  setTimeout(exitAfterSetup, 1800);
   return { ok: true };
 });
 

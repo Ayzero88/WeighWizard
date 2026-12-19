@@ -36,7 +36,14 @@ $("save").addEventListener("click", async () => {
     serverPort: $("port").value,
   });
 
-  if (!result.ok) showMessage(result.error);
+  if (!result.ok) {
+    showMessage(result.error);
+    return;
+  }
+
+  $("save").disabled = true;
+  $("retry").disabled = true;
+  showMessage("Setup saved. WeighWiz will close now. Open it again from the desktop shortcut.");
 });
 
 $("retry").addEventListener("click", () => window.weighwiz.retry());
