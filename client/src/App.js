@@ -1,5 +1,5 @@
 import './components/reuse/authAxios';
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Home from "./components/pages/Home";
 import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
 import axios from "axios";
@@ -46,7 +46,14 @@ const App = () => {
         carrier: "", operator: "", dest: "", tel: "", vehicleNo: "", unit: "Kg"
       });
 
+    const lastAlertRef = useRef({ message: "", type: "", at: 0 });
     const showAlert = useCallback((message, type)=>{
+                // Never stack the same popup repeatedly (mount/refresh loops
+                // used to fire it six or seven times). One showing is enough.
+                const now = Date.now();
+                const last = lastAlertRef.current;
+                if (last.message === message && last.type === type && now - last.at < 8000) return;
+                lastAlertRef.current = { message, type, at: now };
                 setAlert({
                 message,
                 type,

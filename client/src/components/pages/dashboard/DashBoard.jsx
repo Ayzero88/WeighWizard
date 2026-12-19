@@ -251,10 +251,12 @@ const DashBoard = ({homeComponent, setHomeComponent, content, setContent,  handl
       return () => stopWebSocket();
     }, []);
 
-    // Local Scale settings are restored, but no scale connection is made
-    // on mount or refresh. The operator must press Connect in Local Scale.
+    // A fresh Local Scale connection still needs the operator to press
+    // Connect. But if they already connected and the page refreshes, the
+    // session is reattached quietly so refresh never cuts the scale.
     useEffect(() => {
       localScaleAgent.setAlert(showAlert);
+      localScaleAgent.restoreSession();
     }, []);
 
     // Same-PC Local Scale weight fills Capture immediately, without waiting

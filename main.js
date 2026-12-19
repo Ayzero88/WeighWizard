@@ -677,11 +677,22 @@ ipcMain.handle("serial:list", () => new Promise((resolve) => {
 }));
 
 // ---------- Ethernet scale TCP bridge (branch PC Local Scale) ----------
+// The socket lives here in the main process, so a renderer page refresh
+// does not drop it. On refresh the renderer reattaches to the SAME socket
+// (same host/port = reuse, no disconnect/reconnect, no close event).
 let scaleSocket = null;
+let scaleSocketHost = "";
+let scaleSocketPort = 0;
+let scaleSocketReady = false;
 let scalePollTimer = null;
+const sendScaleEvent = (channel, payload) => {
+  const wc = mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents : null;
+  if (wc && !wc.isDestroyed()) wc.send(channel, payload);
+};
 const closeScaleSocket = () => {
   if (scalePollTimer) { clearInterval(scalePollTimer); scalePollTimer = null; }
   if (scaleSocket) { try { scaleSocket.destroy(); } catch {} scaleSocket = null; }
+  scaleSocketHost = ""; scaleSocketPort = 0; scaleSocketReady = false;
 };
 ipcMain.handle("scale-tcp:connect", (event, { host, port } = {}) => new Promise((resolve) => {
   const cleanHost = String(host || "").trim();
@@ -689,29 +700,39 @@ ipcMain.handle("scale-tcp:connect", (event, { host, port } = {}) => new Promise(
   if (!HOST_REGEX.test(cleanHost) || !Number.isInteger(cleanPort) || cleanPort < 1 || cleanPort > 65535) {
     resolve({ ok: false, error: "Enter a valid scale IP address and port." }); return;
   }
+  if (scaleSocket && scaleSocketReady && !scaleSocket.destroyed
+      && scaleSocketHost === cleanHost && scaleSocketPort === cleanPort) {
+    resolve({ ok: true, alreadyConnected: true }); return;
+  }
   closeScaleSocket();
-  const sender = event.sender;
   const socket = net.createConnection({ host: cleanHost, port: cleanPort });
   scaleSocket = socket;
+  scaleSocketHost = cleanHost;
+  scaleSocketPort = cleanPort;
+  scaleSocketReady = false;
   socket.setEncoding("utf8");
   socket.setTimeout(10000);
   let settled = false;
   socket.once("connect", () => {
     settled = true;
+    scaleSocketReady = true;
     socket.setTimeout(0);
     // Ethernet indicators (SMA) only answer when asked; streaming converters ignore this.
     scalePollTimer = setInterval(() => { try { socket.write("\nW\r"); } catch {} }, 1000);
     resolve({ ok: true });
   });
-  socket.on("data", (text) => { if (!sender.isDestroyed()) sender.send("scale-tcp:data", text); });
+  socket.on("data", (text) => { if (scaleSocket === socket) sendScaleEvent("scale-tcp:data", text); });
   socket.on("timeout", () => { socket.destroy(new Error("Connection timed out")); });
   socket.on("error", (err) => {
     if (!settled) { settled = true; resolve({ ok: false, error: err.message }); }
-    else if (!sender.isDestroyed()) sender.send("scale-tcp:error", err.message);
+    else if (scaleSocket === socket) sendScaleEvent("scale-tcp:error", err.message);
   });
   socket.on("close", () => {
-    if (scaleSocket === socket) closeScaleSocket();
-    if (!sender.isDestroyed()) sender.send("scale-tcp:close");
+    const wasCurrent = scaleSocket === socket;
+    if (wasCurrent) closeScaleSocket();
+    // Only a real drop of the current socket notifies the renderer; an
+    // intentionally replaced socket stays silent.
+    if (wasCurrent && settled) sendScaleEvent("scale-tcp:close");
   });
 }));
 ipcMain.handle("scale-tcp:disconnect", () => { closeScaleSocket(); return { ok: true }; });
