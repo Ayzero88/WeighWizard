@@ -20,7 +20,10 @@ const LoginHistory = ({ setDetails, showAlert }) => {
       setError('');
     } catch (e) {
       setRows([]);
-      setError('Login history could not load. Check you are signed in as admin or superadmin, then search again.');
+      const status = e?.response?.status;
+      setError(status
+        ? `Login history could not load (error ${status}). Sign in as admin or superadmin, then search again.`
+        : 'Login history could not load. Check the server is running, then search again.');
     } finally { setLoading(false); }
   }, [showAlert]);
 
@@ -42,7 +45,7 @@ const LoginHistory = ({ setDetails, showAlert }) => {
         <button type='button' className='ghost' onClick={clear}>Clear</button>
       </div>
       {error && <p className='login-error'>{error}</p>}
-      {loading ? <p>Loading logins...</p> : rows.length === 0 ? <p className='login-empty'>No logins found for that search.</p> : (
+      {loading ? <p>Loading logins...</p> : rows.length === 0 ? (error ? null : <p className='login-empty'>No logins found for that search.</p>) : (
         <table className='login-table'>
           <thead><tr><th>Login name</th><th>Date</th><th>Time</th></tr></thead>
           <tbody>
