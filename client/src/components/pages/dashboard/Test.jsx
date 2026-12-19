@@ -7,8 +7,10 @@ import useWebSocket from './ManageWS';
 import { BaseUrl, getWsUrl } from '../../reuse/BaseUrl';
 import localScaleAgent from './localScaleAgent';
 
-const weightColor = (w) => {
-  if (!w) return "gray";
+const weightColor = (w, running) => {
+  // Stopped means gray, whatever the frozen reading says: green/red are
+  // live states only, so Stop must visibly return to not-reading.
+  if (!running || !w || w === "--") return "gray";
   if (
     w.includes("Error") ||
     w.includes("not connected") ||
@@ -84,7 +86,7 @@ useEffect(() => {
         {displayScales.map(id => (
           <div key={id}>
             <h3 style={{color: "white", marginBottom: "1rem"}}>Scale {id.replace('GATE_', '')}</h3>
-            <h2 style={{ color: weightColor(String(displayValue(id) || '')) }}>
+            <h2 style={{ color: weightColor(String(displayValue(id) || ''), isRunning) }}>
               <FaWeight /> {displayValue(id) || "--"}
             </h2>
           </div>
