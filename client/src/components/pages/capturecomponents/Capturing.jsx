@@ -37,6 +37,11 @@ const Capturing = ({handleInputChange, showStart, setShowStart, clearCapParams, 
   const weight = readingActive ? liveWeight : frozen;
   const decimalSet = decimalSets?.[gate] ?? decimalSetProp;
 
+  // Camera View reads activeGate; keep it on the gate actually being
+  // captured from (a Local Scale agent can force its gate), so enabling
+  // Gate 2 cameras does not still show Gate 1 as turned off.
+  useEffect(() => { try { localStorage.setItem('activeGate', gate); } catch {} }, [gate]);
+
   // Manual entry: only when switched on for this scale (Weigh Configuration) and only for superadmin/admin
   // Entering Capture never starts reading by itself: pause the Local Scale
   // agent and close the dashboard WebSocket until the operator presses Start.

@@ -137,13 +137,20 @@ const CameraView = ({ onClose }) => {
                 {config && !config.featureEnabled && (
                     <p className='camera-empty'>Camera is a paid feature and is not on this licence.</p>
                 )}
-                {config && config.featureEnabled && (
-                    <div className='camera-grid'>
-                        {(config.cameras || []).filter((camera) => (camera.gate || 'GATE_1') === gate).map((camera) => (
-                            <CameraPanel key={`${camera.gate}_${camera.slot}`} camera={camera} />
-                        ))}
-                    </div>
-                )}
+                {config && config.featureEnabled && (() => {
+                    const gateCameras = (config.cameras || []).filter((camera) => (camera.gate || 'GATE_1') === gate);
+                    const enabledCameras = gateCameras.filter((camera) => camera.enabled);
+                    if (!enabledCameras.length) {
+                        return <p className='camera-empty'>No camera is turned on for {gate.replace('_', ' ')}. In Camera Settings, tick Enabled on the Front or Back camera for this gate and press Save on that card.</p>;
+                    }
+                    return (
+                        <div className='camera-grid'>
+                            {enabledCameras.map((camera) => (
+                                <CameraPanel key={`${camera.gate}_${camera.slot}`} camera={camera} />
+                            ))}
+                        </div>
+                    );
+                })()}
             </div>
         </div>
     );
