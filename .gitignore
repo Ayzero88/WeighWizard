@@ -105,3 +105,6 @@ my-private-key.txt
 
 # Bundled PostgreSQL binaries (downloaded at packaging time, very large)
 pgsql/
+
+# Generated AveryWeigh icon (rebuild file creates it)
+assets/averyweigh.png

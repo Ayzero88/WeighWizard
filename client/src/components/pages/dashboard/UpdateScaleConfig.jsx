@@ -103,7 +103,7 @@ const UpdateScaleConfig = ({showAlert, showConfirmAlert}) => {
                     <h2><FaArrowUp color='gray' /> Update Scale {multiScale ? active.scaleId.replace('GATE_', '') : ''} Params</h2>
                     <form>
                         <ScaleFields params={active.params} onChange={handleInputChange(active.scaleId)} />
-                        <Btn btnName={active.loading ? <BtnSpinner /> : "Update Parameter"} handleClick={(e) => confirmUpdate(e, active)} p="0.8rem" fs="1rem" pr="1rem" col="#fff" bgc="#b08d57" gp="0.5rem" wt="100%" bd="none" bdr="5px" />
+                        <Btn btnName={active.loading ? <BtnSpinner /> : "Update Parameter"} handleClick={(e) => confirmUpdate(e, active)} p="0.8rem" fs="1rem" pr="1rem" col="#fff" bgc="var(--brand-accent)" gp="0.5rem" wt="100%" bd="none" bdr="5px" />
                     </form>
                 </div>
             )}

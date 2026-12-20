@@ -19,8 +19,8 @@ const CreateTabs = () => {
         </div>
 
         <div className='create-content'>
-            <Btn icon={<FiDownload/>} btnName="Pg"  wt="6rem" p="1rem" fs="1rem" bdr="5px" bgc="#b08d57" col="#ffff" bd="none" handleClick={downloadPg}/>
-            <Btn icon={<FiDownload/>} btnName="PgA" wt="6rem" p="1rem" fs="1rem" bdr="5px" bgc="#b08d57" col="#ffff" bd="none" handleClick={downloadPgA}/>
+            <Btn icon={<FiDownload/>} btnName="Pg"  wt="6rem" p="1rem" fs="1rem" bdr="5px" bgc="var(--brand-accent)" col="#ffff" bd="none" handleClick={downloadPg}/>
+            <Btn icon={<FiDownload/>} btnName="PgA" wt="6rem" p="1rem" fs="1rem" bdr="5px" bgc="var(--brand-accent)" col="#ffff" bd="none" handleClick={downloadPgA}/>
         </div>
     </div>
   )

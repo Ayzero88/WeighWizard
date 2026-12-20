@@ -401,7 +401,7 @@ const DashBoard = ({homeComponent, setHomeComponent, content, setContent,  handl
 
             <div className='nav'>
                  <ul>
-                    {showExp && <li onClick={handleDashToggle}>{showDashBoard ? <FiArrowLeft size={20} color='#b08d57'/> : <FiArrowRight size={20} color='#b08d57'/> }</li>}
+                    {showExp && <li onClick={handleDashToggle}>{showDashBoard ? <FiArrowLeft size={20} color='var(--brand-accent)'/> : <FiArrowRight size={20} color='var(--brand-accent)'/> }</li>}
                         {(!content.capture && ['superadmin', 'admin', 'operator'].includes(user?.role)) && 
                        
                         <Tooltip position='bottom' text='Capture Weight'>
@@ -419,7 +419,7 @@ const DashBoard = ({homeComponent, setHomeComponent, content, setContent,  handl
             </div>
 
            {!content.home &&  <div className="exit-btn">
-                <Exit icon={<FaTimes color='#b08d57'/>} handleClick={handleExit} />
+                <Exit icon={<FaTimes color='var(--brand-accent)'/>} handleClick={handleExit} />
             </div>}
 
         </div>

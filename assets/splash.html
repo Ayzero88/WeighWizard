@@ -61,6 +61,24 @@
       font-size: 12px;
       color: #888;
     }
+
+    /* AveryWeigh: red, black and white, same moving wave */
+    body.avery {
+      background: linear-gradient(45deg, #000000, #c8102e, #000000, #c8102e);
+      background-size: 300% 300%;
+      animation: averyWave 6s ease infinite;
+      color: #ffffff;
+    }
+    @keyframes averyWave {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+    body.avery #status { color: #ffffff; }
+    body.avery .bar { background: #ffffff; }
+    body.avery .bar-wrap { background: rgba(255,255,255,.35); }
+    body.avery .footer { color: rgba(255,255,255,.85); }
+    body.avery img { display: none; }
   </style>
 </head>
 <body>
@@ -78,6 +96,7 @@
 <script>
   // Brand switch: ?brand=AveryWeigh renames every visible WeighWiz.
   if (new URLSearchParams(window.location.search).get('brand') === 'AveryWeigh') {
+    document.body.classList.add('avery');
     document.title = document.title.split('WeighWiz').join('AveryWeigh');
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     const nodes = [];

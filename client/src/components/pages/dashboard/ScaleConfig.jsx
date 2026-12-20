@@ -99,7 +99,7 @@ const ScaleConfig = ({showAlert, visibleScales}) => {
 
             <form>
               <ScaleFields params={scale.params} onChange={handleInputChange(scale.scaleId)} />
-              {(scale.status !== 'saved') && <Btn btnName={scale.loading ? <BtnSpinner /> : "Save"} handleClick={(e) => saveConfig(e, scale)} p="0.8rem" fs="1rem" pr="1rem" col="#fff" bgc="#b08d57" gp="0.5rem" wt="100%" bd="none" bdr="5px" />}
+              {(scale.status !== 'saved') && <Btn btnName={scale.loading ? <BtnSpinner /> : "Save"} handleClick={(e) => saveConfig(e, scale)} p="0.8rem" fs="1rem" pr="1rem" col="#fff" bgc="var(--brand-accent)" gp="0.5rem" wt="100%" bd="none" bdr="5px" />}
             </form>
           </div>
         );

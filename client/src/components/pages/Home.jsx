@@ -1,4 +1,5 @@
 import React, { useContext, useEffect, useRef, useState } from 'react';
+import { BRAND } from '../reuse/brand';
 import Btn from '../reuse/Btn';
 import {FiArrowLeft, FiStar} from 'react-icons/fi';
 import DashBoard from './dashboard/DashBoard';
@@ -60,7 +61,7 @@ const Home = ({homeComponent, setHomeComponent, content, setContent, handleSaveS
        <div className="landing-page">
             <div className='home' ref={home}>
 
-                <img width="80rem" src={require('../asset/images/wizwand.png')} alt="wand"/>
+                {BRAND === 'WeighWiz' && <img width="80rem" src={require('../asset/images/wizwand.png')} alt="wand"/>}
 
                 <h1>Weigh<span>Wiz</span></h1>
 

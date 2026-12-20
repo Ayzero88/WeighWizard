@@ -129,8 +129,37 @@ if (-not (Test-Path (Join-Path $root 'node_modules'))) {
     Run 'Install app packages (first time only)' { npm install }
 }
 if ($Brand -eq 'AveryWeigh') {
+    # Own logo: red square, white A, black base. Generated here so no binary
+    # file lives in the repo. If drawing fails, the default icon is used.
+    $averyIcon = Join-Path $root 'assets\averyweigh.png'
+    try {
+        Add-Type -AssemblyName System.Drawing
+        $bmp = New-Object System.Drawing.Bitmap 256, 256
+        $g = [System.Drawing.Graphics]::FromImage($bmp)
+        $g.SmoothingMode = 'AntiAlias'
+        $red = New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(200, 16, 46))
+        $black = New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::Black)
+        $white = New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::White)
+        $g.FillRectangle($red, 0, 0, 256, 256)
+        $g.FillRectangle($black, 0, 202, 256, 54)
+        $font = New-Object System.Drawing.Font 'Arial', 130, ([System.Drawing.FontStyle]::Bold)
+        $fmt = New-Object System.Drawing.StringFormat
+        $fmt.Alignment = 'Center'
+        $fmt.LineAlignment = 'Center'
+        $g.DrawString('A', $font, $white, (New-Object System.Drawing.RectangleF 0, 0, 256, 205), $fmt)
+        $g.FillRectangle($white, 58, 222, 140, 10)
+        $bmp.Save($averyIcon, [System.Drawing.Imaging.ImageFormat]::Png)
+        $g.Dispose(); $bmp.Dispose()
+        Write-Host "AveryWeigh icon: $averyIcon"
+    } catch {
+        Write-Host "Icon generation failed, using default icon. $_" -ForegroundColor Yellow
+    }
     # Separate app identity: own installer, shortcut and data folder.
-    Run 'Build installer (AveryWeigh)' { npm run dist -- -c.appId=com.ayzeroxa.averyweigh -c.productName=AveryWeigh }
+    if (Test-Path $averyIcon) {
+        Run 'Build installer (AveryWeigh)' { npm run dist -- -c.appId=com.ayzeroxa.averyweigh -c.productName=AveryWeigh -c.win.icon=assets/averyweigh.png }
+    } else {
+        Run 'Build installer (AveryWeigh)' { npm run dist -- -c.appId=com.ayzeroxa.averyweigh -c.productName=AveryWeigh }
+    }
 } else {
     Run 'Build installer (npm run dist)' { npm run dist }
 }

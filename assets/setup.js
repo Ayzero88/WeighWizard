@@ -1,5 +1,6 @@
 const BRAND = new URLSearchParams(window.location.search).get('brand') === 'AveryWeigh' ? 'AveryWeigh' : 'WeighWiz';
 if (BRAND === 'AveryWeigh') {
+  document.body.classList.add('avery');
   document.title = document.title.split('WeighWiz').join(BRAND);
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   const nodes = [];

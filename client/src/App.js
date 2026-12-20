@@ -10,7 +10,7 @@ import { BRAND } from "./components/reuse/brand";
 
 
 const App = () => {
-    useEffect(() => { document.title = BRAND; }, []);
+    useEffect(() => { document.title = BRAND; if (BRAND === 'AveryWeigh') document.body.classList.add('brand-avery'); }, []);
 // components
     const [homeComponent, setHomeComponent] = useState({
         showDashBoard: false,

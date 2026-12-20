@@ -61,7 +61,7 @@ const Login = ({showAlert, homeComponent, setHomeComponent, handleSaveSession, c
     <div className='login-page-content'>
         <input type='text' placeholder='Operator' name='username' value={user.username} onChange={handleInputChange}/>
         <input type='password' placeholder='Passkey' name='password' value={user.password} onChange={handleInputChange}/>
-        <Btn btnName={isLoading ? <BtnSpinner/> : "Login"} disabled={isLoading} p="0.5rem" fs="1rem" pr = "1rem" col="#fff" bgc="#b08d57" gp="0.5rem" wt="8rem" bd = "none" bdr = "5px" icon = {isLoading ? '' : <FiLogIn/>} handleClick={handleLogin}/>
+        <Btn btnName={isLoading ? <BtnSpinner/> : "Login"} disabled={isLoading} p="0.5rem" fs="1rem" pr = "1rem" col="#fff" bgc="var(--brand-accent)" gp="0.5rem" wt="8rem" bd = "none" bdr = "5px" icon = {isLoading ? '' : <FiLogIn/>} handleClick={handleLogin}/>
     </div>
   )
 }

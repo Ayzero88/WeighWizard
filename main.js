@@ -72,9 +72,12 @@ if (!gotSingleInstanceLock) {
 
 const isPackaged = app.isPackaged;
 const isDev = !isPackaged;
-const iconPath = isPackaged
-  ? path.join(process.resourcesPath, "icon.ico")
-  : path.join(__dirname, "icon.ico");
+const averyIcon = path.join(__dirname, "assets", "averyweigh.png");
+const iconPath = (BRAND === "AveryWeigh" && fs.existsSync(averyIcon))
+  ? averyIcon
+  : isPackaged
+    ? path.join(process.resourcesPath, "icon.ico")
+    : path.join(__dirname, "icon.ico");
 const dllPath = isPackaged
   ? path.join(process.resourcesPath, "jsc_dll")
   : path.join(__dirname, "jsc_dll");

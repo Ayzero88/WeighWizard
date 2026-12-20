@@ -100,7 +100,7 @@ useEffect(() => {
           disabled={isRunning}
           handleClick={handleStart}
           pt="1rem" pb="1rem" pl="1rem" pr="1rem"
-          col="#fff" bgc="#b08d57" gp="0.5rem" wt="10rem"
+          col="#fff" bgc="var(--brand-accent)" gp="0.5rem" wt="10rem"
           bd="none" bdr="5px" fs="1rem"
           icon={<FiPlay />}
         />
@@ -109,7 +109,7 @@ useEffect(() => {
           disabled={!isRunning}
           handleClick={handleStop}
           p="1rem" fs="1rem"
-          col="#fff" bgc="#b08d57" gp="0.5rem" wt="10rem"
+          col="#fff" bgc="var(--brand-accent)" gp="0.5rem" wt="10rem"
           bd="none" bdr="5px"
           icon={<FiStopCircle />}
         />

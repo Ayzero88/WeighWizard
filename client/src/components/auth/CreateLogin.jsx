@@ -224,7 +224,7 @@ const CreateLogin = ({setDetails, showAlert, showConfirmAlert, user}) => {
         {isLoading2 && <Spinner message="Updating user's Profile..."/>}
         {isLoading3 && <Spinner message="Deleting user's Profile..."/>}
          <div className="create-user-exit"> 
-            <FaArrowLeft color="#b08d57" onClick={()=> setDetails({showCreateUser: false, table: true})} cursor='pointer'/>
+            <FaArrowLeft color="var(--brand-accent)" onClick={()=> setDetails({showCreateUser: false, table: true})} cursor='pointer'/>
            {!isEdit && <Tooltip position='bottom' text='Fetch Users'>
                 {hasRole(user, RULES.manageUsers) && <FiArrowDown color='green' cursor='pointer' size={20} onClick={handleFetchUsers}/>}
             </Tooltip> }
@@ -245,7 +245,7 @@ const CreateLogin = ({setDetails, showAlert, showConfirmAlert, user}) => {
                 ))}
             </select>
             <div className='allowed-scales' style={{ marginTop: '1.2rem', textAlign: 'center' }}>
-                <p style={{ margin: '0 0 0.6rem', fontSize: '0.85rem', letterSpacing: '0.08em', textTransform: 'uppercase', color: '#8a6d3b', fontWeight: 600 }}>Allowed scales</p>
+                <p style={{ margin: '0 0 0.6rem', fontSize: '0.85rem', letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--brand-accent-dark)', fontWeight: 600 }}>Allowed scales</p>
                 <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'center', flexWrap: 'wrap' }}>
                     {allScales.map(id => {
                         const checked = isScaleChecked(id);
@@ -253,9 +253,9 @@ const CreateLogin = ({setDetails, showAlert, showConfirmAlert, user}) => {
                             <label key={id} style={{
                                 display: 'inline-flex', alignItems: 'center', gap: '0.4rem',
                                 padding: '0.45rem 0.9rem', borderRadius: '999px', cursor: 'pointer',
-                                border: `1.5px solid ${checked ? '#b08d57' : '#d8c9ae'}`,
-                                background: checked ? '#b08d57' : '#fdfaf4',
-                                color: checked ? '#fff' : '#8a6d3b',
+                                border: `1.5px solid ${checked ? 'var(--brand-accent)' : '#d8c9ae'}`,
+                                background: checked ? 'var(--brand-accent)' : '#fdfaf4',
+                                color: checked ? '#fff' : 'var(--brand-accent-dark)',
                                 fontSize: '0.9rem', fontWeight: 600,
                                 transition: 'all 0.15s ease', userSelect: 'none'
                             }}>
@@ -286,8 +286,8 @@ const CreateLogin = ({setDetails, showAlert, showConfirmAlert, user}) => {
                         </div>
                     ))}
         </div>}
-          {(users.length === 0 && !isEdit )&& <Btn disabled={isLoading} btnName={isLoading ? <BtnSpinner/> : "Create"} p="0.5rem" fs="1rem" pr = "1rem" col="#fff" bgc="#b08d57" gp="0.5rem" wt="8rem" bd = "none" bdr = "5px" icon = {isLoading ? "" : <FaStar/>} handleClick={handleCreateUser}/>}
-          {(users.length === 0 && isEdit) && <Btn disabled={isLoading2} btnName={isLoading2 ? <BtnSpinner/> : "Update"} p="0.5rem" fs="1rem" pr = "1rem" col="#fff" bgc="#b08d57" gp="0.5rem" wt="8rem" bd = "none" bdr = "5px" icon = {isLoading2 ? "" : <FaArrowUp/>} handleClick={handleUpdateUser}/>}
+          {(users.length === 0 && !isEdit )&& <Btn disabled={isLoading} btnName={isLoading ? <BtnSpinner/> : "Create"} p="0.5rem" fs="1rem" pr = "1rem" col="#fff" bgc="var(--brand-accent)" gp="0.5rem" wt="8rem" bd = "none" bdr = "5px" icon = {isLoading ? "" : <FaStar/>} handleClick={handleCreateUser}/>}
+          {(users.length === 0 && isEdit) && <Btn disabled={isLoading2} btnName={isLoading2 ? <BtnSpinner/> : "Update"} p="0.5rem" fs="1rem" pr = "1rem" col="#fff" bgc="var(--brand-accent)" gp="0.5rem" wt="8rem" bd = "none" bdr = "5px" icon = {isLoading2 ? "" : <FaArrowUp/>} handleClick={handleUpdateUser}/>}
     </div>
   )
 }
