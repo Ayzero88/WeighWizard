@@ -1,11 +1,12 @@
 import React from 'react';
+import { BRAND_FIRST, BRAND_SECOND } from './brand';
 
 
 
 const Logo = ({fs, imgWt, tcol, spanCol}) => {
   return (
     <div style={{display: 'flex', gap: '0.3rem', alignItems: 'center', justifyContent: 'center'}}>
-        <h1 style={{fontSize: fs, color: tcol}}>Weigh<span style={{backgroundColor: 'burlywood', color: spanCol, padding: '0 0.5rem', borderRadius: '5px', fontStyle: 'italic'}}>Wiz</span></h1>
+        <h1 style={{fontSize: fs, color: tcol}}>{BRAND_FIRST}<span style={{backgroundColor: 'burlywood', color: spanCol, padding: '0 0.5rem', borderRadius: '5px', fontStyle: 'italic'}}>{BRAND_SECOND}</span></h1>
         <img width={imgWt} src={require('../asset/images/wizwand.png')} alt="wand"/>
     </div>
   )

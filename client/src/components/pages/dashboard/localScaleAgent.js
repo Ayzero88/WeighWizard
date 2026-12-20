@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { BRAND } from '../../reuse/brand';
 import { BaseUrl } from '../../reuse/BaseUrl';
 
 // Module singleton: the Local Scale connection lives here, NOT in the
@@ -211,7 +212,7 @@ const openSerialPort = async (chosenPort, label) => {
 
 const startSerial = async (label, { silent = false, restore = false } = {}) => {
   const s = state.settings;
-  if (!('serial' in navigator)) { if (!silent) alert('Web Serial is not available here. Open WeighWiz in the desktop app on the branch PC.', 'error'); return; }
+  if (!('serial' in navigator)) { if (!silent) alert(`Web Serial is not available here. Open ${BRAND} in the desktop app on the branch PC.`, 'error'); return; }
   if (![7, 8].includes(Number(s.dataBits)) || ![1, 2].includes(Number(s.stopBits)) || !['none', 'even', 'odd'].includes(s.parity)) {
     if (!silent) alert(`This serial setting (${s.dataBits} data bits, ${s.stopBits} stop bits, ${s.parity} parity) cannot open through Local Scale browser serial. Connect that scale on the server serial instead.`, 'error');
     return;
@@ -242,7 +243,7 @@ const startSerial = async (label, { silent = false, restore = false } = {}) => {
 
 const startEthernet = async ({ silent = false } = {}) => {
   const s = state.settings;
-  if (!window.weighwizTcp) { if (!silent) alert('Ethernet scale needs the WeighWiz desktop app on this PC. It cannot run in a plain browser.', 'error'); return; }
+  if (!window.weighwizTcp) { if (!silent) alert(`Ethernet scale needs the ${BRAND} desktop app on this PC. It cannot run in a plain browser.`, 'error'); return; }
   if (!String(s.host).trim()) { if (!silent) alert('Enter the scale or converter IP address.', 'error'); return; }
   tcpCleanup = [
     window.weighwizTcp.onData((text) => feedText(text)),

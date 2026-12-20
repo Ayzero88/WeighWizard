@@ -1,3 +1,12 @@
+const BRAND = new URLSearchParams(window.location.search).get('brand') === 'AveryWeigh' ? 'AveryWeigh' : 'WeighWiz';
+if (BRAND === 'AveryWeigh') {
+  document.title = document.title.split('WeighWiz').join(BRAND);
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  const nodes = [];
+  while (walker.nextNode()) nodes.push(walker.currentNode);
+  nodes.forEach((n) => { n.textContent = n.textContent.split('WeighWiz').join(BRAND); });
+}
+
 const $ = (id) => document.getElementById(id);
 
 const showMessage = (text) => {
@@ -43,7 +52,7 @@ $("save").addEventListener("click", async () => {
 
   $("save").disabled = true;
   $("retry").disabled = true;
-  showMessage("Setup saved. WeighWiz will close now. Open it again from the desktop shortcut.");
+  showMessage(`Setup saved. ${BRAND} will close now. Open it again from the desktop shortcut.`);
 });
 
 $("retry").addEventListener("click", () => window.weighwiz.retry());

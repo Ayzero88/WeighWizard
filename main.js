@@ -10,6 +10,18 @@ const { execFile } = require("child_process");
 // If the first-run crash disappears with this line, the cause is the graphics driver.
 // app.disableHardwareAcceleration();
 
+// ---------- Brand ----------
+// One codebase, two brands: WeighWiz (own product) and AveryWeigh (Avery
+// Nigeria Limited edition). The installer productName decides: the rebuild
+// file passes -Brand AveryWeigh, which sets productName/appId for that build.
+// Default stays WeighWiz, exactly as before.
+const BRAND = /avery/i.test(app.getName() || "") ? "AveryWeigh" : "WeighWiz";
+if (BRAND === "AveryWeigh") {
+  // Own data folder, so both brands can be installed on one PC without
+  // sharing database, settings or licence. Must run before any userData read.
+  try { app.setPath("userData", path.join(app.getPath("appData"), "AveryWeigh")); } catch {}
+}
+
 // ---------- State ----------
 let mainWindow = null;
 let setupWindow = null;
@@ -120,7 +132,7 @@ const ensurePostgres = async () => {
   const secrets = loadSecrets();
 
   if (!fs.existsSync(path.join(pgData, "PG_VERSION"))) {
-    log("INFO", "First run: creating the WeighWiz database cluster");
+    log("INFO", `First run: creating the ${BRAND} database cluster`);
     setSplashProgress(20, "First start: creating your database...");
     const pwFile = path.join(app.getPath("userData"), ".pgpw");
     fs.writeFileSync(pwFile, secrets.dbPassword, { mode: 0o600 });
@@ -152,7 +164,7 @@ const ensurePostgres = async () => {
   await runPg("createdb", ["-h", "127.0.0.1", "-p", String(PG_PORT), "-U", "weighwiz", "weighwiz"],
     { PGPASSWORD: secrets.dbPassword });
   log("INFO", `Bundled PostgreSQL ready on port ${PG_PORT}`);
-  setSplashProgress(55, "Database ready. Starting WeighWiz...");
+  setSplashProgress(55, `Database ready. Starting ${BRAND}...`);
   return true;
 };
 
@@ -252,7 +264,7 @@ const createSplash = () => {
     show: false,
   });
 
-  splashWindow.loadFile(path.join(__dirname, "assets", "splash.html"));
+  splashWindow.loadFile(path.join(__dirname, "assets", "splash.html"), { query: { brand: BRAND } });
   splashWindow.once("ready-to-show", () => splashWindow?.show());
 };
 
@@ -268,7 +280,7 @@ const showSetup = (message = "") => {
     resizable: false,
     maximizable: false,
     autoHideMenuBar: true,
-    title: "WeighWiz Setup",
+    title: `${BRAND} Setup`,
     icon: iconPath,
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
@@ -277,7 +289,7 @@ const showSetup = (message = "") => {
     },
   });
 
-  setupWindow.loadFile(path.join(__dirname, "assets", "setup.html"), { query: { message } });
+  setupWindow.loadFile(path.join(__dirname, "assets", "setup.html"), { query: { message, brand: BRAND } });
   setupWindow.on("closed", () => {
     setupWindow = null;
   });
@@ -560,7 +572,7 @@ const startClient = async () => {
   if (!reachable) {
     log("ERROR", `Cannot reach the server at ${backendUrl}`);
     showSetup(
-      `Cannot reach the WeighWiz server at ${backendUrl}. Check that the server is running and on the same network, then retry or correct the address.`
+      `Cannot reach the ${BRAND} server at ${backendUrl}. Check that the server is running and on the same network, then retry or correct the address.`
     );
     return;
   }

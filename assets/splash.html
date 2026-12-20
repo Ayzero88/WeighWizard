@@ -75,5 +75,15 @@
   <p id="status">WeighWiz is starting...</p>
   <div>Version 1.0.0</div>
   <div class="footer">Powered by Ayzeroxa Technologies</div>
+<script>
+  // Brand switch: ?brand=AveryWeigh renames every visible WeighWiz.
+  if (new URLSearchParams(window.location.search).get('brand') === 'AveryWeigh') {
+    document.title = document.title.split('WeighWiz').join('AveryWeigh');
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    nodes.forEach((n) => { n.textContent = n.textContent.split('WeighWiz').join('AveryWeigh'); });
+  }
+</script>
 </body>
 </html>

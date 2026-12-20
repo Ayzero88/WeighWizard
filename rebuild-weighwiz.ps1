@@ -13,6 +13,8 @@
 #   6. Show the installer path and open the dist folder
 #
 # Options:
+#   -Brand       WeighWiz (default, own product) or AveryWeigh (Avery edition).
+#                Example: .\rebuild-weighwiz.ps1 -Brand AveryWeigh
 #   -SkipPull    do not git pull (rebuild what is already here)
 #   -SkipDist    stop after the jar (no installer)
 #   -NoOpen      do not open the dist folder at the end
@@ -22,6 +24,8 @@
 # regenerated from the client build every time.
 
 param(
+    [ValidateSet('WeighWiz', 'AveryWeigh')]
+    [string]$Brand = 'WeighWiz',
     [switch]$SkipPull,
     [switch]$SkipDist,
     [switch]$NoOpen
@@ -58,7 +62,7 @@ foreach ($needed in @('package.json', 'main.js', 'client\package.json', 'server-
     }
 }
 Set-Location $root
-Write-Host "WeighWiz rebuild" -ForegroundColor Green
+Write-Host "$Brand rebuild" -ForegroundColor Green
 Write-Host "Folder: $root"
 
 # --- 1. Pull ---
@@ -86,6 +90,7 @@ Run 'Build client' {
     Push-Location $clientDir
     try {
         $env:CI = 'false'
+        $env:REACT_APP_BRAND = $Brand
         npm run build
     } finally { Pop-Location }
 }
@@ -123,7 +128,12 @@ if ($SkipDist) {
 if (-not (Test-Path (Join-Path $root 'node_modules'))) {
     Run 'Install app packages (first time only)' { npm install }
 }
-Run 'Build installer (npm run dist)' { npm run dist }
+if ($Brand -eq 'AveryWeigh') {
+    # Separate app identity: own installer, shortcut and data folder.
+    Run 'Build installer (AveryWeigh)' { npm run dist -- -c.appId=com.ayzeroxa.averyweigh -c.productName=AveryWeigh }
+} else {
+    Run 'Build installer (npm run dist)' { npm run dist }
+}
 
 $distDir = Join-Path $root 'dist'
 $installer = Get-ChildItem $distDir -Filter '*.exe' -ErrorAction SilentlyContinue |
@@ -133,7 +143,7 @@ if ($installer) {
     Write-Host "DONE. Installer is ready:" -ForegroundColor Green
     Write-Host "  $($installer.FullName)"
     Write-Host "  Modified: $($installer.LastWriteTime)"
-    Write-Host "Install this on the server first, then the client."
+    Write-Host "Brand: $Brand. Install this on the server first, then the client."
     if (-not $NoOpen) { Start-Process explorer.exe $distDir }
 } else {
     Write-Host "Build finished but no .exe was found in dist. Check the output above." -ForegroundColor Yellow

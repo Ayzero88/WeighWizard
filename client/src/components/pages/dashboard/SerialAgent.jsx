@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { BRAND } from '../../reuse/brand';
 import { FaPlug, FaPlay, FaStop, FaSyncAlt } from 'react-icons/fa';
 import localScaleAgent, { normalizeComPort, isValidComPort } from './localScaleAgent';
 
@@ -46,8 +47,8 @@ const SerialAgent = ({ showAlert, enabledScales }) => {
     <div className='serial-agent'>
       <h3><FaPlug /> Local Scale (this PC)</h3>
       <p>Branch PC setup: connect this gate's scale to <strong>this</strong> computer by serial, Ethernet or Bluetooth, pick its gate, then connect. The weight is sent to the server. The server does not touch this scale.</p>
-      {connType !== 'ethernet' && !serialSupported && btMode === 'com' && <p className='camera-locked'>Web Serial is not available here. Open WeighWiz in the desktop app on the branch PC.</p>}
-      {connType === 'ethernet' && !tcpSupported && <p className='camera-locked'>Ethernet scale needs the WeighWiz desktop app on this PC.</p>}
+      {connType !== 'ethernet' && !serialSupported && btMode === 'com' && <p className='camera-locked'>Web Serial is not available here. Open {BRAND} in the desktop app on the branch PC.</p>}
+      {connType === 'ethernet' && !tcpSupported && <p className='camera-locked'>Ethernet scale needs the {BRAND} desktop app on this PC.</p>}
       {connType === 'bluetooth' && btMode === 'ble' && !bleSupported && <p className='camera-locked'>Bluetooth LE is not available here. Pair the scale in Windows and use Bluetooth COM port.</p>}
       <div className='serial-agent-fields'>
         <label>Connection

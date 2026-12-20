@@ -24,7 +24,7 @@ const ConfirmAlert = ({
         </div>
 
         <div className="logo-wrap">
-          <img src={ayzeroxa} alt="WeighWiz" />
+          <img src={ayzeroxa} alt="" />
         </div>
 
         <h3>

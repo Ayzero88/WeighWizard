@@ -6,9 +6,11 @@ import axios from "axios";
 import { BaseUrl } from "./components/reuse/BaseUrl";
 import Spinner from "./components/reuse/Spinner";
 import Lsc from "./components/pages/LS/Lsc";
+import { BRAND } from "./components/reuse/brand";
 
 
 const App = () => {
+    useEffect(() => { document.title = BRAND; }, []);
 // components
     const [homeComponent, setHomeComponent] = useState({
         showDashBoard: false,
