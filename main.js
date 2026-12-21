@@ -77,7 +77,9 @@ if (!gotSingleInstanceLock) {
 
 const isPackaged = app.isPackaged;
 const isDev = !isPackaged;
-const averyIcon = path.join(__dirname, "assets", "averyweigh.png");
+const averyIcon = fs.existsSync(path.join(__dirname, "assets", "averyweigh.ico"))
+  ? path.join(__dirname, "assets", "averyweigh.ico")
+  : path.join(__dirname, "assets", "averyweigh.png");
 const iconPath = (BRAND === "AveryWeigh" && fs.existsSync(averyIcon))
   ? averyIcon
   : isPackaged
