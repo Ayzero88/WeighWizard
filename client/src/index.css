@@ -1748,3 +1748,6 @@ select {
 .serial-agent-status{margin:.5rem 0}
 .serial-agent-comrow{display:flex;gap:.4rem;align-items:center}
 .serial-agent-comrow button.ghost{background:#eee;color:var(--brand-accent-dark);padding:.55rem .7rem}
+
+.searchBox input::placeholder{color:#ffffff;opacity:1}
+.searchBox input{color:#ffffff}
