@@ -15,7 +15,12 @@ const { execFile } = require("child_process");
 // Nigeria Limited edition). The installer productName decides: the rebuild
 // file passes -Brand AveryWeigh, which sets productName/appId for that build.
 // Default stays WeighWiz, exactly as before.
-const BRAND = /avery/i.test(app.getName() || "") ? "AveryWeigh" : "WeighWiz";
+// app.getName() returns the package name (weighwiz) in both builds, so
+// detect the brand from the installed executable path instead: the
+// AveryWeigh installer puts the app in an AveryWeigh folder with an
+// AveryWeigh.exe. Verified by user screenshot 2026-12-21.
+const BRAND = /avery/i.test([app.getName(), process.execPath, process.argv[0], process.resourcesPath].join(" "))
+  ? "AveryWeigh" : "WeighWiz";
 if (BRAND === "AveryWeigh") {
   // Own data folder, so both brands can be installed on one PC without
   // sharing database, settings or licence. Must run before any userData read.
