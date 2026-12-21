@@ -217,6 +217,7 @@ body.brand-avery{
 button {
   transition: background-color 0.3s ease;
 }
+body.brand-avery .btn button:hover { background-color: #ff8fab !important; color: #fff; }
 .btn button:hover {
  background-color: gray!important;
 }
