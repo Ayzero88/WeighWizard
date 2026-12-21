@@ -156,9 +156,9 @@ if ($Brand -eq 'AveryWeigh') {
     }
     # Separate app identity: own installer, shortcut and data folder.
     if (Test-Path $averyIcon) {
-        Run 'Build installer (AveryWeigh)' { npm run dist -- -c.appId=com.ayzeroxa.averyweigh -c.productName=AveryWeigh -c.win.icon=assets/averyweigh.png }
+        Run 'Build installer (AveryWeigh)' { npm run dist -- '-c.appId=com.ayzeroxa.averyweigh' '-c.productName=AveryWeigh' '-c.win.icon=assets/averyweigh.png' }
     } else {
-        Run 'Build installer (AveryWeigh)' { npm run dist -- -c.appId=com.ayzeroxa.averyweigh -c.productName=AveryWeigh }
+        Run 'Build installer (AveryWeigh)' { npm run dist -- '-c.appId=com.ayzeroxa.averyweigh' '-c.productName=AveryWeigh' }
     }
 } else {
     Run 'Build installer (npm run dist)' { npm run dist }
