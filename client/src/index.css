@@ -3,6 +3,8 @@
   --brand-accent-dark:var(--brand-accent-dark);
   --brand-accent-soft:var(--brand-accent-soft);
   --brand-accent-rgb:176,141,87;
+  --brand-bg-dark:#000000;
+  --brand-bg-bright:var(--brand-accent);
 }
 /* AveryWeigh edition: Avery red, black and white. Same layout, own colours. */
 body.brand-avery{
@@ -10,6 +12,8 @@ body.brand-avery{
   --brand-accent-dark:#8f0a20;
   --brand-accent-soft:#e63950;
   --brand-accent-rgb:200,16,46;
+  --brand-bg-dark:#8f0a20;
+  --brand-bg-bright:#f43f5e;
 }
 *{
   box-sizing: border-box;
@@ -53,7 +57,7 @@ body.brand-avery{
   align-items: center;
   height: 100vh;
   width: 100%;
-  background: linear-gradient(45deg, #000000, var(--brand-accent), #000000, var(--brand-accent));
+  background: linear-gradient(45deg, var(--brand-bg-dark), var(--brand-bg-bright), var(--brand-bg-dark), var(--brand-bg-bright));
   background-size: 300% 300%;
   animation: gradientShift 6s ease infinite;
 }
@@ -250,7 +254,7 @@ button {
   flex-direction: column;
   gap: 1rem;
   width: 20%;
-  background: linear-gradient(45deg, #000000, var(--brand-accent), #000000, var(--brand-accent));
+  background: linear-gradient(45deg, var(--brand-bg-dark), var(--brand-bg-bright), var(--brand-bg-dark), var(--brand-bg-bright));
   height: 100%;
   padding: 1rem;
 }
@@ -583,7 +587,7 @@ form .submit:hover {
 .sub-header {
   display: flex;
   justify-content: space-between;
-  background: linear-gradient(45deg, #000000, var(--brand-accent), #000000, var(--brand-accent));
+  background: linear-gradient(45deg, var(--brand-bg-dark), var(--brand-bg-bright), var(--brand-bg-dark), var(--brand-bg-bright));
   padding: 1rem;
   border-radius: 5px;
   color: white;
