@@ -46,14 +46,29 @@ const Capturing = ({handleInputChange, showStart, setShowStart, clearCapParams, 
   // Entering Capture never starts reading by itself: pause the Local Scale
   // agent and close the dashboard WebSocket until the operator presses Start.
   useEffect(() => {
-    localScaleAgent.setReadingPaused(true);
-    stopWebSocket();
-    setReadingActive(false);
-    setFrozen(null);
-    setShowStart(true);
-    setShowStop(false);
-    setShowCap(false);
-    setShowTare(false);
+    // Returning from Preview/Edit: if reading was on, keep the connection
+    // alive instead of dropping to Not Connected until Play is pressed.
+    let resume = false;
+    try { resume = sessionStorage.getItem('captureReading') === '1'; } catch {}
+    if (resume) {
+      localScaleAgent.setReadingPaused(false);
+      startWebSocket();
+      setReadingActive(true);
+      setFrozen(null);
+      setShowStart(false);
+      setShowStop(true);
+      setShowCap(true);
+      setShowTare(true);
+    } else {
+      localScaleAgent.setReadingPaused(true);
+      stopWebSocket();
+      setReadingActive(false);
+      setFrozen(null);
+      setShowStart(true);
+      setShowStop(false);
+      setShowCap(false);
+      setShowTare(false);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const manualAllowed = !!scaleSettings?.[gate]?.manualEntry && ['superadmin', 'admin'].includes(user?.role);
@@ -66,6 +81,7 @@ const Capturing = ({handleInputChange, showStart, setShowStart, clearCapParams, 
       return;
     }
 
+    try { sessionStorage.setItem('captureReading', '1'); } catch {}
     localScaleAgent.setReadingPaused(false);
     startWebSocket();
     setReadingActive(true);
@@ -80,6 +96,7 @@ const Capturing = ({handleInputChange, showStart, setShowStart, clearCapParams, 
 
 
   const handleStop = () => {
+    try { sessionStorage.removeItem('captureReading'); } catch {}
     setFrozen(liveWeight);
     setReadingActive(false);
     localScaleAgent.setReadingPaused(true);

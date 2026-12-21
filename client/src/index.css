@@ -664,7 +664,7 @@ select {
 .cap-btns button{
   
   padding: 0.3rem 1rem;
-  background-color: darkblue;
+  background-color: var(--brand-accent);
   border: none;
   color: white;
   border-radius: 5px;
