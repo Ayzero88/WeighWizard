@@ -1,7 +1,7 @@
 import React, { useContext, useEffect, useRef, useState } from 'react';
 import { BRAND, BRAND_FIRST, BRAND_SECOND, AVERY_LOGO } from '../reuse/brand';
 import Btn from '../reuse/Btn';
-import {FiArrowLeft, FiStar} from 'react-icons/fi';
+import {FiArrowRight, FiStar} from 'react-icons/fi';
 import DashBoard from './dashboard/DashBoard';
 import Login from '../auth/Login';
 import Alert from '../reuse/Alert';
@@ -66,7 +66,7 @@ const Home = ({homeComponent, setHomeComponent, content, setContent, handleSaveS
                 <h1>{BRAND_FIRST}<span>{BRAND_SECOND}</span></h1>
 
                 <div className='btn'>
-                    <Btn btnName="Get Started" handleClick={handleGetStarted} p="1rem" fs="1rem" pr = "1rem" col="#fff" bgc="darkBlue" gp="0.5rem" wt="10rem" bd = "none" bdr = "5px" icon = {<FiStar/>}/>
+                    <Btn btnName="Get Started" handleClick={handleGetStarted} p="1rem" fs="1rem" pr = "1rem" col="#fff" bgc="var(--brand-accent)" gp="0.5rem" wt="10rem" bd = "none" bdr = "5px" icon = {<FiStar/>}/>
                 </div>
 
                 <div className="footer">
@@ -78,7 +78,7 @@ const Home = ({homeComponent, setHomeComponent, content, setContent, handleSaveS
 
             <div className='login-page' ref={login}>
 
-                <div className='close-login-page' onClick={handleCloseLoginPage}><FiArrowLeft/></div>
+                <div className='close-login-page' onClick={handleCloseLoginPage}><FiArrowRight/></div>
                 
                 <Login 
                     showAlert={showAlert} homeComponent={homeComponent} content={content}
