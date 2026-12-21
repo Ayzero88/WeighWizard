@@ -1,5 +1,5 @@
 import React, { useContext, useEffect, useRef, useState } from 'react';
-import { BRAND } from '../reuse/brand';
+import { BRAND, BRAND_FIRST, BRAND_SECOND, AVERY_LOGO } from '../reuse/brand';
 import Btn from '../reuse/Btn';
 import {FiArrowLeft, FiStar} from 'react-icons/fi';
 import DashBoard from './dashboard/DashBoard';
@@ -61,9 +61,9 @@ const Home = ({homeComponent, setHomeComponent, content, setContent, handleSaveS
        <div className="landing-page">
             <div className='home' ref={home}>
 
-                {BRAND === 'WeighWiz' && <img width="80rem" src={require('../asset/images/wizwand.png')} alt="wand"/>}
+                {BRAND === 'WeighWiz' ? <img width="80rem" src={require('../asset/images/wizwand.png')} alt="wand"/> : <img width="140rem" src={AVERY_LOGO} alt="Avery logo" style={{borderRadius:'10px'}}/>}
 
-                <h1>Weigh<span>Wiz</span></h1>
+                <h1>{BRAND_FIRST}<span>{BRAND_SECOND}</span></h1>
 
                 <div className='btn'>
                     <Btn btnName="Get Started" handleClick={handleGetStarted} p="1rem" fs="1rem" pr = "1rem" col="#fff" bgc="darkBlue" gp="0.5rem" wt="10rem" bd = "none" bdr = "5px" icon = {<FiStar/>}/>
